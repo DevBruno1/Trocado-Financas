@@ -21,6 +21,23 @@ public class RequestTests
     }
 
     [Fact]
+    public void PagedRequest_Defaults_AreValid()
+    {
+        Assert.Empty(Validation.ErrorsOf(new SampleRequest()));
+    }
+
+    [Theory]
+    [InlineData(0, 25, "A página deve ser maior que zero.")]
+    [InlineData(1, 0, "A página deve ter entre 1 e 100 itens.")]
+    [InlineData(1, 101, "A página deve ter entre 1 e 100 itens.")]
+    public void PagedRequest_InvalidPaging_IsInvalid(int pageNumber, int pageSize, string expectedError)
+    {
+        var request = new SampleRequest { PageNumber = pageNumber, PageSize = pageSize };
+
+        Assert.Contains(expectedError, Validation.ErrorsOf(request));
+    }
+
+    [Fact]
     public void UserId_IsNotWrittenToJson()
     {
         var request = new SampleRequest { UserId = Guid.NewGuid() };
