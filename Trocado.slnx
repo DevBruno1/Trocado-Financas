@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Trocado.Api/Trocado.Api.csproj" />
+    <Project Path="src/Trocado.Core/Trocado.Core.csproj" />
+    <Project Path="src/Trocado.Web/Trocado.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Trocado.Tests/Trocado.Tests.csproj" />
+  </Folder>
+</Solution>
