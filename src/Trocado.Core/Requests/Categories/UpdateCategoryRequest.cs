@@ -8,8 +8,8 @@ public class UpdateCategoryRequest : Request
     public long Id { get; set; }
 
     [Required(ErrorMessage = "O nome da categoria é obrigatório.")]
-    [MaxLength(75, ErrorMessage = "O nome da categoria pode ter no máximo 75 caracteres.")]
-    [MinLength(3, ErrorMessage = "O nome da categoria precisa ter pelo menos 3 caracteres.")]
+    [MaxLength(Configuration.CategoryNameMaxLength, ErrorMessage = "O nome da categoria pode ter no máximo {1} caracteres.")]
+    [MinLength(Configuration.CategoryNameMinLength, ErrorMessage = "O nome da categoria precisa ter pelo menos {1} caracteres.")]
     public string Name { get; set; } = string.Empty;
 
     [Range(0.01, 999_999_999.99, ErrorMessage = "O limite mensal deve ser maior que zero.")]

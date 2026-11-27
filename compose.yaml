@@ -1,0 +1,48 @@
+﻿# Ambiente de desenvolvimento do Trocado.
+#
+# Só o banco (rodando a Api pelo Rider/dotnet run):  docker compose up -d postgres
+# Banco + Api em container:                          docker compose up -d --build
+# Parar:                                             docker compose down
+# Apagar os dados e recomeçar do zero:               docker compose down -v
+#
+# Credenciais SÓ de dev local. Precisam bater com a ConnectionStrings:DefaultConnection
+# do src/Trocado.Api/appsettings.Development.json.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: trocado-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: trocado
+      POSTGRES_PASSWORD: trocado_dev
+      POSTGRES_DB: trocado
+    ports:
+      # 5433 na sua máquina -> 5432 dentro do container.
+      # (a 5432 da máquina já é usada por outro Postgres seu)
+      - "5433:5432"
+    volumes:
+      - trocado-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trocado -d trocado"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  trocado.api:
+    image: trocado.api
+    build:
+      context: .
+      dockerfile: src/Trocado.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Dentro da rede do compose o banco se chama "postgres" e escuta na 5432 (não na 5433)
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=trocado;Username=trocado;Password=trocado_dev"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  trocado-pgdata:

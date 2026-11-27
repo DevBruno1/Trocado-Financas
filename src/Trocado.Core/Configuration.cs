@@ -6,4 +6,8 @@ public static class Configuration
     public const int DefaultPageNumber = 1;
     public const int DefaultPageSize = 25;
     public const int MaxPageSize = 100;
+
+    // Usados no request (DataAnnotations) E no mapeamento do banco: um lugar só para mudar.
+    public const int CategoryNameMinLength = 2;
+    public const int CategoryNameMaxLength = 50;
 }

@@ -39,9 +39,9 @@ public class UpdateCategoryRequestTests
     public void NameTooLong_IsInvalid()
     {
         var request = Valid();
-        request.Name = new string('a', 76);
+        request.Name = new string('a', 51);
 
-        Assert.Contains("O nome da categoria pode ter no máximo 75 caracteres.", Validation.ErrorsOf(request));
+        Assert.Contains("O nome da categoria pode ter no máximo 50 caracteres.", Validation.ErrorsOf(request));
     }
 
     [Fact]

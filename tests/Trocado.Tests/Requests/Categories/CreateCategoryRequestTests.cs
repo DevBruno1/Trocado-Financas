@@ -44,16 +44,16 @@ public class CreateCategoryRequestTests
     public void NameTooShort_IsInvalid()
     {
         var request = Valid();
-        request.Name = "Ab";
+        request.Name = "A";
 
-        Assert.Contains("O nome da categoria precisa ter pelo menos 3 caracteres.", Validation.ErrorsOf(request));
+        Assert.Contains("O nome da categoria precisa ter pelo menos 2 caracteres.", Validation.ErrorsOf(request));
     }
 
     [Fact]
     public void NameWithExactlyMaxLength_IsValid()
     {
         var request = Valid();
-        request.Name = new string('a', 75);
+        request.Name = new string('a', 50);
 
         Assert.Empty(Validation.ErrorsOf(request));
     }
@@ -62,9 +62,9 @@ public class CreateCategoryRequestTests
     public void NameTooLong_IsInvalid()
     {
         var request = Valid();
-        request.Name = new string('a', 76);
+        request.Name = new string('a', 51);
 
-        Assert.Contains("O nome da categoria pode ter no máximo 75 caracteres.", Validation.ErrorsOf(request));
+        Assert.Contains("O nome da categoria pode ter no máximo 50 caracteres.", Validation.ErrorsOf(request));
     }
 
     [Theory]
