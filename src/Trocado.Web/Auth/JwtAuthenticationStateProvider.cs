@@ -38,7 +38,13 @@ public class JwtAuthenticationStateProvider(ITokenStorage storage, TimeProvider 
     public async Task LoginAsync(string token)
     {
         await storage.SetAsync(token);
-        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync()); // a tela inteira se atualiza
+
+        // Calcula o estado ANTES e avisa com uma Task JÁ TERMINADA. Com uma Task em andamento,
+        // o AuthorizeRouteView mostra o "carregando" no lugar da página, DESTRÓI a página atual
+        // e a recria em seguida; a tela de confirmar e-mail rodava o OnInitializedAsync de novo,
+        // confirmava de novo, logava de novo... em loop, até o rate limiting da Api dar 429.
+        var state = await GetAuthenticationStateAsync();
+        NotifyAuthenticationStateChanged(Task.FromResult(state)); // a tela inteira se atualiza
     }
 
     public async Task LogoutAsync()

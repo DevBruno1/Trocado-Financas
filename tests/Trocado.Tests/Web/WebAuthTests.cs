@@ -111,6 +111,31 @@ public class JwtAuthenticationStateProviderTests
         Assert.Null(storage.Token);
     }
 
+    // Como o localStorage de verdade: a leitura passa pelo JavaScript e NÃO volta na hora
+    private class SlowTokenStorage : ITokenStorage
+    {
+        private string? _token;
+        public async ValueTask<string?> GetAsync() { await Task.Delay(20); return _token; }
+        public ValueTask SetAsync(string token) { _token = token; return ValueTask.CompletedTask; }
+        public ValueTask RemoveAsync() { _token = null; return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task Login_NotifiesWithAnAlreadyFinishedState()
+    {
+        // O bug do loop na confirmação de e-mail: com um estado "em andamento", o AuthorizeRouteView
+        // destruía e recriava a página, que confirmava de novo, logava de novo... até dar 429.
+        var provider = new JwtAuthenticationStateProvider(new SlowTokenStorage(), new FixedClock(Now));
+        Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? notified = null;
+        provider.AuthenticationStateChanged += task => notified = task;
+
+        await provider.LoginAsync(Tokens.ForUser("ana@teste.com", Now));
+
+        Assert.NotNull(notified);
+        Assert.True(notified.IsCompletedSuccessfully);
+        Assert.True((await notified).User.Identity!.IsAuthenticated);
+    }
+
     [Fact]
     public async Task LoginAndLogout_StoreAndClearTheToken_AndNotifyTheScreen()
     {
