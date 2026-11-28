@@ -30,6 +30,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 
 app.MapCategoryEndpoints();
+app.MapTransactionEndpoints();
 
 app.Run();
 
