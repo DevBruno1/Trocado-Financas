@@ -13,4 +13,7 @@ public static class Configuration
 
     public const int TransactionDescriptionMaxLength = 150;
     public const double MaxAmount = 999_999_999.99;
+
+    public const int GoalNameMinLength = 2;
+    public const int GoalNameMaxLength = 50;
 }

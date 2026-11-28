@@ -60,6 +60,78 @@ namespace Trocado.Api.Data.Migrations
                     b.ToTable("categories", (string)null);
                 });
 
+            modelBuilder.Entity("Trocado.Core.Models.Goal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly?>("Deadline")
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("target_amount");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goals");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_goals_user_id");
+
+                    b.ToTable("goals", (string)null);
+                });
+
+            modelBuilder.Entity("Trocado.Core.Models.GoalContribution", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<long>("GoalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("goal_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goal_contributions");
+
+                    b.HasIndex("GoalId")
+                        .HasDatabaseName("ix_goal_contributions_goal_id");
+
+                    b.ToTable("goal_contributions", (string)null);
+                });
+
             modelBuilder.Entity("Trocado.Core.Models.Transaction", b =>
                 {
                     b.Property<long>("Id")
@@ -103,6 +175,16 @@ namespace Trocado.Api.Data.Migrations
                     b.ToTable("transactions", (string)null);
                 });
 
+            modelBuilder.Entity("Trocado.Core.Models.GoalContribution", b =>
+                {
+                    b.HasOne("Trocado.Core.Models.Goal", null)
+                        .WithMany("Contributions")
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goal_contributions_goals_goal_id");
+                });
+
             modelBuilder.Entity("Trocado.Core.Models.Transaction", b =>
                 {
                     b.HasOne("Trocado.Core.Models.Category", "Category")
@@ -113,6 +195,11 @@ namespace Trocado.Api.Data.Migrations
                         .HasConstraintName("fk_transactions_categories_category_id");
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Trocado.Core.Models.Goal", b =>
+                {
+                    b.Navigation("Contributions");
                 });
 #pragma warning restore 612, 618
         }
