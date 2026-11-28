@@ -1,0 +1,8 @@
+# Cabeçalhos de segurança do site no Cloudflare Pages (vale para todas as rotas).
+# O redirecionamento de SPA (F5 em /metas não dar 404) o Cloudflare faz sozinho: sem um
+# 404.html no site, ele entende que é uma SPA e devolve o index.html para rotas desconhecidas.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

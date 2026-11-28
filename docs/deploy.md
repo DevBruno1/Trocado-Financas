@@ -1,115 +1,118 @@
-# Deploy do Trocado no Azure
+# Deploy do Trocado (Supabase + Render + Cloudflare Pages)
 
-Guia para colocar o Trocado no ar. O código já está pronto; aqui você cria os recursos no
-Azure e liga o deploy automático no GitHub. Leva uns 40 minutos na primeira vez.
+Guia para colocar o Trocado no ar **de graça**. O código já está pronto; aqui você cria as contas,
+copia alguns valores e liga o deploy automático no GitHub. Leva uns 40 minutos na primeira vez.
 
 ```
 GitHub (push na main)
-   │  CI: build + 386 testes (Postgres de verdade via Testcontainers)
+   │  CI: build + todos os testes (Postgres de verdade via Testcontainers)
    │  só se passar ↓
-   ├──► Azure App Service ........ Api  (https://<sua-api>.azurewebsites.net)
-   │         │  aplica as migrations ao subir; /health confere o banco
-   │         ▼
-   │    Azure Database for PostgreSQL (Flexible Server)
+   ├──► Render ............. Api (Docker)    https://trocado-api.onrender.com
+   │       │  aplica as migrations ao subir; /health confere o banco
+   │       ▼
+   │    Supabase ........... Postgres (Session pooler)
    │
-   └──► Azure Static Web Apps .... Blazor (https://<seu-site>.azurestaticapps.net)
+   └──► Cloudflare Pages ... Blazor          https://trocado.pages.dev
+
+   + tarefa agendada (a cada 2 dias) chama o /health: o Supabase não pausa
+   + e-mail de confirmação de cadastro sai por SMTP (Brevo)
 ```
 
-> Os nomes, telas e preços do portal do Azure mudam com o tempo. Se algo estiver diferente,
-> o conceito é o mesmo: procure a opção equivalente.
+> Planos gratuitos mudam com frequência. Antes de criar cada conta, confira os limites
+> atuais na página de preços. Os nomes de botões abaixo também podem ter mudado: o conceito é o mesmo.
+
+## O que o plano grátis custa em experiência
+
+| Serviço | O porém | Como o Trocado lida |
+|---|---|---|
+| **Render** | A Api "dorme" depois de ~15 min sem uso e leva ~1 min para acordar | O site mostra "Acordando o servidor..." em vez de parecer travado |
+| **Supabase** | Pausa o projeto depois de 1 semana sem uso | A tarefa `keep-alive.yml` chama o `/health` (que consulta o banco) a cada 2 dias |
+| **Supabase** | Sem backup no plano grátis | Para portfólio, aceitável. Com dados reais, considere o plano pago |
+| **Brevo** | Limite diário de envios | Sobra para confirmações de cadastro |
+
+**Use a mesma região** para a Api e o banco: **EUA Leste** (Render `virginia` + Supabase `us-east-1`).
+Cada tela faz várias consultas ao banco; com os dois perto, cada uma leva milissegundos, e não
+dezenas de milissegundos atravessando continentes.
 
 ---
 
-## 0. Antes de começar
+## 1. Banco: Supabase
 
-- **Conta:** o *Azure for Students* (azure.microsoft.com/free/students) dá crédito anual sem cartão,
-  entrando com o e-mail da faculdade. Confira o valor e as regras atuais na página.
-- **Gaste com consciência:** o Postgres gerenciado consome crédito **todo mês, mesmo parado**.
-  No passo 6 há como acompanhar e como desligar tudo.
-- **Gere a chave do JWT** (guarde para o passo 3; nunca a coloque no repositório):
+1. Crie a conta em supabase.com → **New project**
+   - Nome: `trocado` · Região: **East US (North Virginia)**
+   - **Senha do banco: só letras e números** (ex.: gerada pelo botão do Supabase).
+     Símbolos como `;` e `=` quebram a connection string.
+2. No projeto: **Connect** → aba de connection string → escolha **Session pooler**.
+   - Por que *Session pooler*: a conexão "direta" do Supabase é só IPv6, e o Render sai por IPv4.
+     O pooler em **modo sessão** funciona em IPv4 e com o Npgsql sem ajustes.
+     (Não use o *Transaction pooler*, porta 6543: ele quebra o cache de comandos do Npgsql.)
+3. Monte a connection string no formato do .NET com os dados que o Supabase mostrar (guarde para o passo 4):
 
-```powershell
-[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
 ```
+Host=aws-0-us-east-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.<id-do-projeto>;Password=<senha>;SSL Mode=Require;Maximum Pool Size=10
+```
+
+> **Não crie tabelas à mão.** A Api aplica as migrations sozinha na primeira subida.
+> `Maximum Pool Size=10`: o pooler grátis tem um limite de conexões; assim a Api não o esgota.
 
 ---
 
-## 1. Grupo de recursos
+## 2. E-mail: Brevo (SMTP)
 
-Portal do Azure → **Resource groups** → **Create**
-- Nome: `rg-trocado`
-- Região: **Brazil South** (mais perto dos usuários). Se a sua assinatura de estudante não
-  permitir, use **East US 2**. Use a **mesma região** em todos os passos.
+O cadastro exige confirmação de e-mail, então a Api precisa enviar e-mails de verdade.
+O código fala **SMTP**, então qualquer provedor serve; o Brevo tem plano grátis e não exige domínio próprio.
 
-> Tudo do Trocado fica neste grupo. Para apagar tudo de uma vez no futuro, basta excluir o grupo.
+1. Crie a conta em brevo.com.
+2. **Senders & IP → Senders**: cadastre e **verifique** o e-mail remetente (ex.: o seu Gmail).
+3. **SMTP & API → SMTP**: anote o **servidor** (`smtp-relay.brevo.com`), a **porta** (`587`),
+   o **login** e gere uma **chave SMTP** (é a "senha"). Guarde para o passo 4.
 
----
-
-## 2. Banco: Azure Database for PostgreSQL – Flexible Server
-
-**Create** → *Azure Database for PostgreSQL flexible server*
-- Grupo: `rg-trocado` · Nome: `trocado-db-<seu-nome>` (precisa ser único no mundo)
-- Versão: **17** (a mesma do Docker e dos testes)
-- **Compute + storage → Burstable, B1ms**, armazenamento mínimo. É o mais barato e sobra para o Trocado.
-- Autenticação: **PostgreSQL authentication only** → crie o usuário e a senha do administrador
-- **Networking → Public access**, e marque **"Allow public access from any Azure service within Azure
-  to this server"**. Isso libera a Api (que está no Azure) sem abrir o banco para a internet.
-  *Não* adicione regra liberando "qualquer IP".
-
-Depois de criado: **Databases → Add** → nome `trocado`.
-
-Monte a connection string (guarde para o passo 3):
-
-```
-Host=trocado-db-<seu-nome>.postgres.database.azure.com;Port=5432;Database=trocado;Username=<usuário>;Password=<senha>;SSL Mode=Require
-```
-
-> `SSL Mode=Require`: o Azure só aceita conexões criptografadas.
-> As **tabelas não precisam ser criadas à mão**: a Api aplica as migrations sozinha na primeira subida.
+> Com um remetente @gmail.com, parte dos e-mails pode cair no spam (o Gmail não "assina"
+> e-mails enviados por outros serviços). Com um **domínio próprio** configurado no Brevo
+> (registros SPF/DKIM), a entrega melhora muito. Para portfólio, o Gmail serve: a tela de
+> cadastro já avisa "veja também a pasta de spam".
 
 ---
 
-## 3. Api: App Service
+## 3. Site: Cloudflare Pages
 
-**Create** → *Web App*
-- Grupo: `rg-trocado` · Nome: `trocado-api-<seu-nome>` → vira `https://trocado-api-<seu-nome>.azurewebsites.net`
-- Publish: **Code** · Runtime: **.NET 10** · Sistema: **Linux**
-- Plano: **Basic B1** (sempre ligado). O **Free F1** também funciona para portfólio, mas "dorme"
-  sem uso e tem limite diário de CPU: a primeira visita do dia demora.
+1. Crie a conta em cloudflare.com.
+2. **Workers & Pages → Create → Pages → Upload assets** (envio direto, sem ligar ao Git: quem
+   publica é o nosso workflow). Nome do projeto: `trocado`. Envie qualquer arquivo só para criar;
+   o workflow substitui tudo.
+3. Anote a URL: `https://trocado.pages.dev` (ou o nome que sobrar livre).
+4. **Account ID**: aparece na página inicial da conta (ou na URL do painel). Guarde.
+5. **My Profile → API Tokens → Create Token → Custom token**, com a permissão
+   **Account → Cloudflare Pages → Edit**. Guarde o token (ele aparece uma vez só).
 
-Depois de criado, em **Settings**:
+> O `_headers` do projeto aplica cabeçalhos de segurança. O F5 em qualquer rota (`/metas`)
+> funciona porque o site não tem `404.html`: o Cloudflare entende que é uma SPA.
 
-**Environment variables → App settings** (um por linha; `__` = `:` na configuração do .NET):
+---
+
+## 4. Api: Render
+
+1. Crie a conta em render.com e conecte o GitHub.
+2. **New → Blueprint** → escolha o repositório. O Render lê o `render.yaml` e pede os valores
+   marcados como segredo:
 
 | Nome | Valor |
 |---|---|
-| `ConnectionStrings__DefaultConnection` | a connection string do passo 2 |
-| `Jwt__Key` | a chave gerada no passo 0 |
-| `Cors__AllowedOrigins__0` | o endereço do site do passo 4, **sem barra no final**. Volte aqui depois de criá-lo. |
-| `AllowedHosts` | `trocado-api-<seu-nome>.azurewebsites.net` |
+| `ConnectionStrings__DefaultConnection` | a connection string do passo 1 |
+| `Cors__AllowedOrigins__0` | a URL do site (passo 3), **sem barra no final** |
+| `Email__FrontendBaseUrl` | a mesma URL do site (é para onde o link do e-mail leva) |
+| `AllowedHosts` | o endereço da Api, ex.: `trocado-api.onrender.com` (se o nome estiver em uso, o Render acrescenta um sufixo: confira depois de criar e ajuste) |
+| `Email__FromAddress` | o remetente verificado no Brevo |
+| `Email__Smtp__Host` | `smtp-relay.brevo.com` |
+| `Email__Smtp__Username` | o login SMTP do Brevo |
+| `Email__Smtp__Password` | a chave SMTP do Brevo |
 
-> O `ASPNETCORE_ENVIRONMENT` já é `Production` por padrão no Azure, e isso liga o
-> `appsettings.Production.json`: migrations na subida, proxy reverso e log do EF em Warning.
+   A **chave do JWT** o Render gera sozinho (`generateValue` no `render.yaml`). Ninguém precisa digitá-la.
 
-**Configuration → General settings:**
-- **HTTPS Only: On**
-- **SCM Basic Auth Publishing Credentials: On** (sem isso, o "publish profile" abaixo não funciona)
-
-**Monitoring → Health check:** ligue, caminho **`/health`**.
-
-**Overview → Download publish profile**: guarde o arquivo, que é um segredo (passo 5).
-
----
-
-## 4. Site: Static Web Apps
-
-**Create** → *Static Web App*
-- Grupo: `rg-trocado` · Nome: `trocado-web` · Plano: **Free**
-- Deployment source: **Other** (o nosso workflow publica; não deixe o Azure criar um workflow próprio)
-
-Depois de criado:
-- Copie a **URL** (`https://<algo>.azurestaticapps.net`) e volte ao passo 3 para preencher o `Cors__AllowedOrigins__0`.
-- **Manage deployment token** → copie o token (passo 5).
+3. O primeiro deploy começa na hora (leva alguns minutos). Quando terminar, abra
+   `https://<sua-api>.onrender.com/health` → deve aparecer **Healthy**.
+4. No serviço: **Settings → Deploy Hook** → copie a URL. Ela é um **segredo**: quem tem a URL
+   consegue disparar deploys.
 
 ---
 
@@ -117,39 +120,32 @@ Depois de criado:
 
 Repositório → **Settings → Secrets and variables → Actions**
 
-**Secrets** (ficam escondidos, nem você consegue ler de novo):
+**Secrets:**
 
 | Nome | Valor |
 |---|---|
-| `AZURE_WEBAPP_PUBLISH_PROFILE` | o **conteúdo inteiro** do arquivo do passo 3 |
-| `AZURE_STATIC_WEB_APPS_TOKEN` | o token do passo 4 |
+| `RENDER_DEPLOY_HOOK_URL` | a URL do Deploy Hook (passo 4) |
+| `CLOUDFLARE_API_TOKEN` | o token do passo 3 |
+| `CLOUDFLARE_ACCOUNT_ID` | o Account ID do passo 3 |
 
 **Variables:**
 
 | Nome | Valor |
 |---|---|
-| `AZURE_WEBAPP_NAME` | `trocado-api-<seu-nome>` |
-| `API_BASE_URL` | `https://trocado-api-<seu-nome>.azurewebsites.net/` (**com** barra no final) |
-| `DEPLOY_ENABLED` | `true` (é o que liga o workflow de deploy) |
+| `API_BASE_URL` | `https://<sua-api>.onrender.com/` (**com** barra no final) |
+| `CLOUDFLARE_PAGES_PROJECT` | `trocado` (o nome do projeto no passo 3) |
+| `DEPLOY_ENABLED` | `true`: liga o deploy e a tarefa `keep-alive` |
 
-Agora: **Actions → Deploy → Run workflow**. Ele roda os testes, publica a Api (e espera o
-`/health` responder) e publica o site. Daí em diante, todo push na `main` faz isso sozinho.
+Agora: **Actions → Deploy → Run workflow**. Ele roda os testes, dispara o deploy da Api no Render
+e publica o site no Cloudflare. Daí em diante, todo push na `main` faz isso sozinho.
 
 ---
 
-## 6. Conferir, acompanhar e desligar
+## 6. Conferir
 
-**Conferir:**
-1. `https://trocado-api-<seu-nome>.azurewebsites.net/health` → `Healthy`
-2. Abra o site, crie uma conta e faça um lançamento.
-
-**Acompanhar o custo:** *Cost Management → Budgets* → crie um orçamento com alerta por e-mail
-(por exemplo, em 50% e 80% do crédito).
-
-**Pausar o banco** quando não estiver usando: no Flexible Server, **Stop** (o Azure religa
-sozinho depois de alguns dias; confira o prazo atual na tela).
-
-**Apagar tudo:** exclua o grupo `rg-trocado`.
+1. `https://<sua-api>.onrender.com/health` → `Healthy`
+2. Abra o site, crie uma conta, confirme pelo e-mail (veja o spam), faça um lançamento e baixe o relatório.
+3. **Actions → Keep alive → Run workflow** → deve terminar verde.
 
 ---
 
@@ -157,27 +153,33 @@ sozinho depois de alguns dias; confira o prazo atual na tela).
 
 | Sintoma | Causa provável |
 |---|---|
-| Api não sobe; no *Log stream*: `OptionsValidationException` ... `Key` | `Jwt__Key` ausente ou com menos de 32 caracteres. É de propósito: sem chave forte a Api não sobe. |
-| `/health` não responde 200 | O banco recusou a conexão: confira a connection string, o `SSL Mode=Require` e a opção "Allow ... Azure services" no passo 2. |
-| No navegador, erro de **CORS** | O `Cors__AllowedOrigins__0` precisa ser **exatamente** a URL do site: `https://`, sem barra no final. |
-| F5 numa página do site dá 404 | O `staticwebapp.config.json` não foi publicado: confira o passo de publish do workflow. |
-| Todos os logins dão 429 | O proxy reverso está desligado e todos compartilham o IP do Azure. Confira se o ambiente é `Production`. |
+| Deploy no Render falha; no log: `OptionsValidationException` | Falta configuração obrigatória: `Email__*` ou a connection string. É de propósito: sem isso a Api não sobe. |
+| `/health` não responde 200 | Connection string errada: confira se é a do **Session pooler**, o usuário `postgres.<id>` e o `SSL Mode=Require`. Ou o projeto do Supabase está **pausado** (reative no painel). |
+| No navegador, erro de **CORS** | `Cors__AllowedOrigins__0` precisa ser **exatamente** a URL do site: `https://`, sem barra no final. |
+| O link do e-mail abre `localhost` | `Email__FrontendBaseUrl` não foi configurado no Render. |
+| E-mail de confirmação não chega | Remetente não verificado no Brevo, ou caiu no spam. Use o "reenviar". |
+| "Acordando o servidor..." toda vez | Normal no plano grátis do Render depois de ~15 min sem uso. |
+| Todos os logins dão 429 | O proxy reverso está desligado e todos compartilham o IP do Render. Confira se `ASPNETCORE_ENVIRONMENT` é `Production`. |
+| A tarefa *Keep alive* parou de rodar | O GitHub desliga tarefas agendadas de repositórios sem commit por 60 dias. Faça um commit ou clique em *Enable workflow*. |
 
 ---
 
 ## O que o código já faz por você (checklist de produção)
 
-- [x] Nunca publicar antes do login: todos os endpoints exigem token, desde o bloco 4
-- [x] Segredos fora do repositório: connection string e chave do JWT vêm de App settings
-- [x] A Api não sobe sem uma chave de JWT forte
-- [x] HTTPS obrigatório: HSTS e redirecionamento fora do dev, além do *HTTPS Only* do Azure
+- [x] Todos os endpoints exigem login, exceto cadastro, login, confirmação e `/health`
+- [x] Segredos fora do repositório: connection string, chave SMTP e chave do JWT vêm do Render
+- [x] A Api não sobe sem chave de JWT forte nem sem configuração de e-mail
+- [x] HTTPS obrigatório: HSTS fora do dev, e o Render serve só HTTPS
 - [x] CORS só com a origem do site (configurável)
 - [x] Proxy reverso: o rate limiting usa o IP real do usuário (com teste)
-- [x] Migrations automáticas e seguras na subida (com teste num banco vazio)
-- [x] Health check que confere o banco, usado pelo Azure e pelo deploy
+- [x] Migrations automáticas na subida (com teste num banco vazio)
+- [x] **Chaves que assinam os links de e-mail guardadas no banco**: os links continuam valendo
+      depois que o Render reinicia o container (com teste)
+- [x] Health check que confere o banco, usado pelo Render e pela tarefa agendada
 - [x] Log do EF em Warning em produção (nada de SQL no log)
 - [x] Deploy só depois dos testes passarem
 - [x] Cabeçalhos de segurança no site; F5 em qualquer rota funciona
+- [x] Aviso "acordando o servidor" quando a Api está dormindo
 
-**Fica para a v2:** Content-Security-Policy no site, domínio próprio, backup e restauração
-testados do banco, e Application Insights para monitorar erros em produção.
+**Fica para a v2:** Content-Security-Policy no site, domínio próprio (melhora a entrega de
+e-mails), backup do banco e monitoramento de erros em produção.

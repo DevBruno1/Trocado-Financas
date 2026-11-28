@@ -1,0 +1,49 @@
+# Blueprint do Render: a Api do Trocado descrita como código.
+# No painel do Render: New → Blueprint → escolha este repositório. Ele cria o serviço com isto.
+# Os valores marcados "sync: false" são SEGREDOS: o Render pede no painel e nunca ficam no repositório.
+services:
+  - type: web
+    name: trocado-api
+    runtime: docker
+    plan: free
+    # Mesma região do banco no Supabase (us-east-1): cada consulta não atravessa o continente
+    region: virginia
+    dockerfilePath: ./src/Trocado.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Sem deploy automático a cada push: quem dispara é o workflow do GitHub, SÓ depois dos testes
+    autoDeploy: false
+
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT                     # a porta em que a imagem do .NET escuta
+        value: "8080"
+
+      # O Render gera uma chave aleatória forte na criação; ninguém precisa digitá-la
+      - key: Jwt__Key
+        generateValue: true
+
+      # Supabase: connection string do "Session pooler" (veja docs/deploy.md)
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+
+      # Endereço do site no Cloudflare Pages, sem barra no final
+      - key: Cors__AllowedOrigins__0
+        sync: false
+      - key: Email__FrontendBaseUrl
+        sync: false
+      - key: AllowedHosts             # o endereço desta Api no Render (ex.: trocado-api.onrender.com)
+        sync: false
+
+      # E-mail de verdade (provedor SMTP, veja docs/deploy.md)
+      - key: Email__FromAddress
+        sync: false
+      - key: Email__Smtp__Host
+        sync: false
+      - key: Email__Smtp__Port
+        value: "587"
+      - key: Email__Smtp__Username
+        sync: false
+      - key: Email__Smtp__Password
+        sync: false

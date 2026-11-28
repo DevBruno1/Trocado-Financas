@@ -1,0 +1,33 @@
+# O Supabase grátis PAUSA o banco depois de 1 semana sem uso (e alguém precisa reativar no painel).
+# Esta tarefa chama o /health da Api a cada 2 dias. Como o /health CONSULTA o banco, o Supabase
+# vê atividade e não pausa. De quebra, acorda a Api no Render, que "dorme" sem uso.
+#
+# Atenção: o GitHub desliga tarefas agendadas de repositórios sem nenhum commit por 60 dias.
+# Se isso acontecer, ele avisa por e-mail; um commit qualquer (ou "Enable workflow") religa.
+name: Keep alive
+
+on:
+  schedule:
+    - cron: "17 12 */2 * *" # a cada 2 dias, 12:17 UTC (minuto "quebrado": horário cheio é congestionado)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # Até ~3 min: a Api no Render pode estar dormindo e leva cerca de 1 min para acordar
+      - name: Chamar o /health
+        run: |
+          for i in $(seq 1 9); do
+            if curl --fail --silent --max-time 20 "${{ vars.API_BASE_URL }}health"; then
+              echo " ← Api e banco respondendo"; exit 0
+            fi
+            echo "Tentativa $i: ainda acordando..."; sleep 20
+          done
+          echo "A Api não respondeu: confira o Render e o Supabase"; exit 1
