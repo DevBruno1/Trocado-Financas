@@ -16,6 +16,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Scoped = uma instância por requisição, o mesmo tempo de vida do DbContext
 builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
+builder.Services.AddScoped<IGoalHandler, GoalHandler>();
 
 // Roda as DataAnnotations dos requests antes do endpoint; inválido → 400 sem chegar ao handler
 builder.Services.AddValidation();
@@ -31,6 +32,7 @@ app.UseExceptionHandler();
 
 app.MapCategoryEndpoints();
 app.MapTransactionEndpoints();
+app.MapGoalEndpoints();
 
 app.Run();
 
