@@ -48,9 +48,11 @@ public static class CategoryEndpoints
         group.MapDelete("/{id:long}", DeleteAsync)
             .WithName("Categories: Delete")
             .WithSummary("Remove uma categoria.")
-            .WithDescription("Retorna 404 se a categoria não existir ou for de outro usuário.")
+            .WithDescription(
+                "Retorna 404 se a categoria não existir ou for de outro usuário e 409 se ela tiver lançamentos.")
             .Produces<Response<Category?>>(StatusCodes.Status200OK)
-            .Produces<Response<Category?>>(StatusCodes.Status404NotFound);
+            .Produces<Response<Category?>>(StatusCodes.Status404NotFound)
+            .Produces<Response<Category?>>(StatusCodes.Status409Conflict);
     }
 
     // Em todos os endpoints: o dono vem do servidor, nunca do JSON ([JsonIgnore] no Request),

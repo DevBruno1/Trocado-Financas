@@ -93,7 +93,12 @@ public class CategoryHandler(AppDbContext context) : ICategoryHandler
         if (category is null)
             return new Response<Category?>(null, 404, "Categoria não encontrada.");
 
-        // TODO (Etapa de Transações): bloquear com 409 se a categoria tiver lançamentos
+        // Com lançamentos, a exclusão é recusada. O banco também recusaria (FK Restrict), mas com
+        // uma exceção → 500. Isto é regra de negócio, então vira 409 com mensagem clara.
+        // Sem filtro de UserId: a categoria já é do usuário, e lançamentos só usam categorias do dono.
+        if (await context.Transactions.AnyAsync(x => x.CategoryId == category.Id))
+            return new Response<Category?>(null, StatusCodes.Status409Conflict,
+                "Esta categoria tem lançamentos e não pode ser excluída.");
 
         context.Categories.Remove(category);
         await context.SaveChangesAsync();

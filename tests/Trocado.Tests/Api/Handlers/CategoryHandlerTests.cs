@@ -262,4 +262,49 @@ public class CategoryHandlerTests(PostgresFixture db)
         Assert.Equal(404, response.StatusCode);
         Assert.NotNull(await FindInDbAsync(others.Id));
     }
+
+    [Fact]
+    public async Task Delete_CategoryWithTransactions_Returns409AndKeepsEverything()
+    {
+        var category = await SeedAsync("Mercado");
+        await using (var context = db.CreateContext())
+        {
+            context.Transactions.Add(new Transaction
+            {
+                Amount = 50m, Date = new DateOnly(2026, 11, 28), CategoryId = category.Id, UserId = _userId,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var response = await NewHandler().DeleteAsync(new DeleteCategoryRequest { Id = category.Id, UserId = _userId });
+
+        // 409 com mensagem clara, e não o 500 que a exceção do Restrict geraria
+        Assert.Equal(409, response.StatusCode);
+        Assert.Equal("Esta categoria tem lançamentos e não pode ser excluída.", response.Message);
+        Assert.NotNull(await FindInDbAsync(category.Id));
+
+        await using var check = db.CreateContext();
+        Assert.True(await check.Transactions.AnyAsync(x => x.CategoryId == category.Id)); // nada se perdeu
+    }
+
+    [Fact]
+    public async Task Delete_CategoryAfterItsTransactionsAreRemoved_Returns200()
+    {
+        // O 409 não é permanente: apagou os lançamentos, a categoria pode sair
+        var category = await SeedAsync("Viagem");
+        await using (var context = db.CreateContext())
+        {
+            context.Transactions.Add(new Transaction
+            {
+                Amount = 50m, Date = new DateOnly(2026, 11, 28), CategoryId = category.Id, UserId = _userId,
+            });
+            await context.SaveChangesAsync();
+            await context.Transactions.Where(x => x.CategoryId == category.Id).ExecuteDeleteAsync();
+        }
+
+        var response = await NewHandler().DeleteAsync(new DeleteCategoryRequest { Id = category.Id, UserId = _userId });
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.Null(await FindInDbAsync(category.Id));
+    }
 }
