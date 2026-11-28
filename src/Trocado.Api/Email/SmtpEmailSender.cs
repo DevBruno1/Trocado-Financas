@@ -22,7 +22,10 @@ public class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
         // HTML + texto puro: o leitor de e-mail escolhe; filtros de spam também gostam das duas versões
         mime.Body = new BodyBuilder { HtmlBody = message.HtmlBody, TextBody = message.TextBody }.ToMessageBody();
 
-        using var client = new SmtpClient();
+        // O padrão do MailKit é esperar 2 MINUTOS. Com a porta bloqueada (o Render grátis bloqueia
+        // 25/465/587), o cadastro ficava "Criando conta..." esse tempo todo. 15 s bastam para um
+        // SMTP saudável; se estourar, o cadastro segue e a pessoa usa o "reenviar".
+        using var client = new SmtpClient { Timeout = (int)TimeSpan.FromSeconds(15).TotalMilliseconds };
         await client.ConnectAsync(_options.Smtp.Host, _options.Smtp.Port,
             _options.Smtp.UseTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None, cancellationToken);
 

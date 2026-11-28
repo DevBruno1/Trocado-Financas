@@ -82,7 +82,11 @@ um rodapé "Sent with Brevo".)
    - clique em **Generate a new SMTP key** e copie a chave: ela aparece **uma vez só**. É a "senha".
    Guarde os dois para o passo 4.
 
-O `render.yaml` já preenche o servidor (`smtp-relay.brevo.com`) e a porta (`587`).
+O `render.yaml` já preenche o servidor (`smtp-relay.brevo.com`) e a porta (`2525`).
+
+> **Por que 2525 e não a 587 de sempre:** desde setembro de 2025 o plano grátis do Render
+> **bloqueia** a saída nas portas de e-mail 25, 465 e 587. A conexão não dá erro: fica esperando.
+> O Brevo aceita a 2525, que não está bloqueada. (Num plano pago do Render, a 587 volta a funcionar.)
 
 > Com um remetente @gmail.com, parte dos e-mails pode cair no spam (o Gmail não "assina"
 > e-mails enviados por outros serviços). Com um **domínio próprio** autenticado no Brevo
@@ -177,6 +181,7 @@ e publica o site no Cloudflare. Daí em diante, todo push na `main` faz isso soz
 | `/health` não responde 200 | Connection string errada: confira se é a do **Session pooler**, o usuário `postgres.<id>` e o `SSL Mode=Require`. Ou o projeto do Supabase está **pausado** (reative no painel). |
 | No navegador, erro de **CORS** | `Cors__AllowedOrigins__0` precisa ser **exatamente** a URL do site: `https://`, sem barra no final. |
 | O link do e-mail abre `localhost` | `Email__FrontendBaseUrl` não foi configurado no Render. |
+| Cadastro fica em "Criando conta..." e o e-mail não chega | Porta SMTP bloqueada pelo Render grátis (25/465/587). `Email__Smtp__Port` precisa ser `2525`. |
 | E-mail de confirmação não chega | Remetente não verificado no Brevo, login ou chave SMTP trocados, limite de 300 por dia atingido, ou caiu no spam. Use o "reenviar". |
 | "Acordando o servidor..." toda vez | Normal no plano grátis do Render depois de ~15 min sem uso. |
 | Todos os logins dão 429 | O proxy reverso está desligado e todos compartilham o IP do Render. Confira se `ASPNETCORE_ENVIRONMENT` é `Production`. |

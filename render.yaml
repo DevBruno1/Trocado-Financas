@@ -42,8 +42,10 @@ services:
         sync: false
       - key: Email__Smtp__Host
         value: smtp-relay.brevo.com
+      # 2525, e não 587: desde set/2025 o plano grátis do Render BLOQUEIA a saída nas portas
+      # 25, 465 e 587 (a conexão só fica esperando). O Brevo aceita STARTTLS também na 2525.
       - key: Email__Smtp__Port
-        value: "587"
+        value: "2525"
       - key: Email__Smtp__Username    # o "Login" da aba SMTP do Brevo (algo como xxxx@smtp-brevo.com)
         sync: false
       - key: Email__Smtp__Password    # a chave SMTP do Brevo (segredo)
