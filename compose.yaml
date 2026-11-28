@@ -20,7 +20,9 @@ services:
     ports:
       # 5433 na sua máquina -> 5432 dentro do container.
       # (a 5432 da máquina já é usada por outro Postgres seu)
-      - "5433:5432"
+      # 127.0.0.1: só a sua máquina acessa; sem isso, qualquer aparelho da mesma rede Wi-Fi
+      # conseguiria conectar no banco com a senha de dev.
+      - "127.0.0.1:5433:5432"
     volumes:
       - trocado-pgdata:/var/lib/postgresql/data
     healthcheck:
