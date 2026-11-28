@@ -90,8 +90,9 @@ public class WebTransactionHandlerTests
         Assert.True(page.IsSuccess);
         Assert.Equal(45, page.TotalCount);
         Assert.Equal(3, page.TotalPages);  // calculado: 45 / 20 arredondado para cima
-        Assert.Equal("Mercado", page.Data!.Single().Category.Name);
-        Assert.Equal(new DateOnly(2026, 11, 28), page.Data.Single().Date);
+        var transaction = Assert.Single(page.Data!);
+        Assert.Equal("Mercado", transaction.Category.Name);
+        Assert.Equal(new DateOnly(2026, 11, 28), transaction.Date);
     }
 
     [Fact]

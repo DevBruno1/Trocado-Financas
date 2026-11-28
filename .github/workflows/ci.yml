@@ -1,0 +1,57 @@
+# CI: a cada push e a cada pull request, compila e roda TODOS os testes.
+# Os testes de banco usam Testcontainers: o runner do GitHub (ubuntu) já tem Docker,
+# então eles sobem um Postgres 17 de verdade, igual na sua máquina.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call: # o deploy reaproveita este workflow: só publica o que passou nos testes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }} # o Deploy reaproveita este arquivo: grupos separados
+  cancel-in-progress: true # um push novo cancela o anterior da mesma branch
+
+jobs:
+  test:
+    name: Build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Cache dos pacotes NuGet: o restore cai de ~1 min para segundos nas próximas execuções
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore Trocado.slnx
+
+      # -warnaserror: aviso de compilação quebra o CI (o projeto está em 0 avisos; que continue)
+      - name: Build
+        run: dotnet build Trocado.slnx --configuration Release --no-restore -warnaserror
+
+      - name: Test
+        run: >
+          dotnet test Trocado.slnx --configuration Release --no-build
+          --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      # Se algo falhar, o relatório dos testes fica disponível para download na execução
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: TestResults
