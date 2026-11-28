@@ -1,9 +1,14 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Trocado.Api.Data.Identity;
+using Trocado.Api.Data.Mappings;
 using Trocado.Core.Models;
 
 namespace Trocado.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+// IdentityUserContext (e não IdentityDbContext): só as tabelas de usuário. Sem perfis/roles,
+// que a v1 não usa (o IdentityDbContext criaria mais 2 tabelas vazias).
+public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUserContext<User, Guid>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
@@ -11,5 +16,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
-        => modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    {
+        // ⚠️ Obrigatório: é o base que configura as tabelas do Identity (chaves, índices).
+        // Sem esta linha, a migration sai quebrada.
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.RenameIdentityTables();
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
 }

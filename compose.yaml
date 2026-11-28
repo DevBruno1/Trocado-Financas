@@ -40,6 +40,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       # Dentro da rede do compose o banco se chama "postgres" e escuta na 5432 (não na 5433)
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=trocado;Username=trocado;Password=trocado_dev"
+      # A chave do JWT vem do arquivo .env (que o git ignora). Veja o .env.example.
+      # Sem ela, a Api se recusa a subir (de propósito).
+      Jwt__Key: "${TROCADO_JWT_KEY:-}"
     ports:
       - "8080:8080"
     depends_on:

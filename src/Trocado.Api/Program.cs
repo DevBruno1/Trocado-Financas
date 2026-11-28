@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Trocado.Api.Auth;
 using Trocado.Api.Common;
 using Trocado.Api.Data;
 using Trocado.Api.Endpoints;
@@ -13,7 +14,11 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
+// Identity + JWT + rate limiting (detalhes em Auth/AuthSetup.cs)
+builder.Services.AddTrocadoAuth(builder.Configuration);
+
 // Scoped = uma instância por requisição, o mesmo tempo de vida do DbContext
+builder.Services.AddScoped<IAccountHandler, AccountHandler>();
 builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
@@ -30,7 +35,13 @@ var app = builder.Build();
 // Primeiro middleware de propósito: só "enxerga" os erros de quem vem DEPOIS dele
 app.UseExceptionHandler();
 
-app.MapCategoryEndpoints();
+// A ordem importa: primeiro descobrir QUEM é (autenticação), depois se PODE (autorização)
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapAccountEndpoints();      // anônimos: cadastro e login
+app.MapCategoryEndpoints();     // os demais exigem token (RequireAuthorization no grupo)
 app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
 
