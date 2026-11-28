@@ -1,21 +1,29 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Trocado.Api.Data;
 
 namespace Trocado.Api.Common;
 
-// Tudo o que só importa com a Api publicada (Azure App Service), num lugar só.
+// Tudo o que só importa com a Api publicada (Render, atrás de proxy), num lugar só.
 public static class ProductionSetup
 {
     public const string HealthPath = "/health";
 
     public static IServiceCollection AddTrocadoProduction(this IServiceCollection services, IConfiguration configuration)
     {
-        // Health check: "a Api está viva E consegue falar com o banco?". O App Service chama esta
-        // rota de tempos em tempos e reinicia a instância se ela parar de responder 200.
+        // Health check: "a Api está viva E consegue falar com o banco?". O Render chama esta
+        // rota para saber se o deploy subiu; a tarefa agendada também, para o banco não pausar.
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
-        // Atrás de proxy (o App Service termina o HTTPS e repassa a requisição), a Api enxerga o IP
+        // Chaves de Data Protection NO BANCO. Elas assinam o token do link de confirmação de e-mail.
+        // Num container (Render), o disco some a cada reinício, e o plano grátis reinicia sempre
+        // que "acorda": com as chaves no disco, todo link já enviado viraria "link inválido".
+        services.AddDataProtection()
+            .SetApplicationName("Trocado")
+            .PersistKeysToDbContext<AppDbContext>();
+
+        // Atrás de proxy (o Render termina o HTTPS e repassa a requisição), a Api enxerga o IP
         // DO PROXY, não o do usuário. Sem isto, o rate limiting do login poria TODOS os usuários
         // na mesma cota (10 logins por minuto para o site inteiro) e o HTTPS pareceria HTTP.
         // Só liga com ReverseProxy:Enabled = true: confiar nesses headers SEM proxy na frente
@@ -25,7 +33,7 @@ public static class ProductionSetup
             services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-                // Os IPs internos do proxy do Azure mudam; o App Service só aceita tráfego vindo dele.
+                // Os IPs internos do proxy (Render) mudam; a Api só recebe tráfego vindo dele.
                 options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
@@ -35,8 +43,8 @@ public static class ProductionSetup
     }
 
     // Migrations na subida da Api, ligadas por configuração (Database:MigrateOnStartup).
-    // Por que aqui e não no pipeline: o Postgres do Azure fica fechado para a internet, e o runner
-    // do GitHub (IP que muda a cada execução) não conseguiria conectar. Com UMA instância da Api,
+    // Por que aqui e não no pipeline: assim o deploy não precisa da senha do banco no GitHub, e o runner
+    // do GitHub nem precisa enxergar o banco. Com UMA instância da Api (plano grátis do Render),
     // aplicar na subida é seguro. (Com várias instâncias, viraria um passo separado no deploy.)
     public static async Task ApplyMigrationsIfEnabledAsync(this WebApplication app)
     {
@@ -71,5 +79,5 @@ public static class ProductionSetup
     }
 
     public static void MapTrocadoHealth(this WebApplication app)
-        => app.MapHealthChecks(HealthPath).AllowAnonymous(); // sem token: quem chama é o Azure
+        => app.MapHealthChecks(HealthPath).AllowAnonymous(); // sem token: quem chama é o Render e a tarefa agendada
 }

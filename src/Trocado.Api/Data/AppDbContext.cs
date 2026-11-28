@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Trocado.Api.Data.Identity;
@@ -8,12 +9,16 @@ namespace Trocado.Api.Data;
 
 // IdentityUserContext (e não IdentityDbContext): só as tabelas de usuário. Sem perfis/roles,
 // que a v1 não usa (o IdentityDbContext criaria mais 2 tabelas vazias).
-public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityUserContext<User, Guid>(options)
+// IDataProtectionKeyContext: as chaves que assinam os links de confirmação ficam no BANCO
+// (ver Common/ProductionSetup.cs), para sobreviverem ao reinício do container.
+public class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityUserContext<User, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<Goal> Goals => Set<Goal>();
     public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

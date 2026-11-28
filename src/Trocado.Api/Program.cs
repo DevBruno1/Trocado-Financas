@@ -72,7 +72,7 @@ app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
 app.MapSummaryEndpoints();
 app.MapReportEndpoints();
-app.MapTrocadoHealth();         // /health, sem token: usado pelo Azure
+app.MapTrocadoHealth();         // /health, sem token: usado pelo Render e pela tarefa agendada
 
 app.Run();
 

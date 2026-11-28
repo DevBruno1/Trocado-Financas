@@ -146,6 +146,28 @@ public class AccountEndpointsTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task Confirm_LinkStillWorks_AfterTheApiRestarts()
+    {
+        // O Render grátis reinicia o container sempre que "acorda". As chaves que assinam o link
+        // ficam no BANCO: uma Api nova (outra instância, outro container) ainda aceita o link antigo.
+        var email = NewEmail();
+        await RegisterAsync(email);
+        var (userId, token) = FakeEmailSender.ReadLink(Inbox.To(email).Single());
+
+        // A garantia de verdade: as chaves estão NA TABELA do banco. (Na sua máquina, o .NET também
+        // guardaria as chaves numa pasta do perfil do Windows, e uma segunda instância local as
+        // acharia de qualquer jeito; num container do Render essa pasta não sobrevive ao reinício.)
+        await using (var context = db.CreateContext())
+            Assert.True(await context.DataProtectionKeys.AnyAsync());
+
+        await using var restartedApi = new ApiFactory(db.ConnectionString); // outra instância, do zero
+        var response = await restartedApi.CreateClient()
+            .PostAsJsonAsync("/v1/account/confirm-email", new { userId, token });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Confirm_ClickingTheLinkTwice_StillLogsIn()
     {
         var email = NewEmail();
