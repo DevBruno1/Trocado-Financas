@@ -15,7 +15,7 @@ GitHub (push na main)
    └──► Cloudflare Pages ... Blazor          https://trocado.pages.dev
 
    + tarefa agendada (a cada 2 dias) chama o /health: o Supabase não pausa
-   + e-mail de confirmação de cadastro sai por SMTP (Brevo)
+   + e-mail de confirmação de cadastro sai por SMTP (SendGrid)
 ```
 
 > Planos gratuitos mudam com frequência. Antes de criar cada conta, confira os limites
@@ -28,7 +28,7 @@ GitHub (push na main)
 | **Render** | A Api "dorme" depois de ~15 min sem uso e leva ~1 min para acordar | O site mostra "Acordando o servidor..." em vez de parecer travado |
 | **Supabase** | Pausa o projeto depois de 1 semana sem uso | A tarefa `keep-alive.yml` chama o `/health` (que consulta o banco) a cada 2 dias |
 | **Supabase** | Sem backup no plano grátis | Para portfólio, aceitável. Com dados reais, considere o plano pago |
-| **Brevo** | Limite diário de envios | Sobra para confirmações de cadastro |
+| **SendGrid** | Grátis só como teste (60 dias, 100 e-mails/dia, confira) | Trocar de provedor é mudar 4 variáveis no Render |
 
 **Use a mesma região** para a Api e o banco: **EUA Leste** (Render `virginia` + Supabase `us-east-1`).
 Cada tela faz várias consultas ao banco; com os dois perto, cada uma leva milissegundos, e não
@@ -57,20 +57,33 @@ Host=aws-0-us-east-1.pooler.supabase.com;Port=5432;Database=postgres;Username=po
 
 ---
 
-## 2. E-mail: Brevo (SMTP)
+## 2. E-mail: SendGrid (SMTP)
 
 O cadastro exige confirmação de e-mail, então a Api precisa enviar e-mails de verdade.
-O código fala **SMTP**, então qualquer provedor serve; o Brevo tem plano grátis e não exige domínio próprio.
+O código fala **SMTP**, então qualquer provedor serve. O escolhido é o **SendGrid**.
 
-1. Crie a conta em brevo.com.
-2. **Senders & IP → Senders**: cadastre e **verifique** o e-mail remetente (ex.: o seu Gmail).
-3. **SMTP & API → SMTP**: anote o **servidor** (`smtp-relay.brevo.com`), a **porta** (`587`),
-   o **login** e gere uma **chave SMTP** (é a "senha"). Guarde para o passo 4.
+> ⚠️ **Custo:** a maioria das fontes de 2026 diz que o plano grátis permanente do SendGrid virou
+> um **teste de 60 dias (100 e-mails/dia)**, e depois o plano mais barato é pago. Confira na página
+> de preços ao criar a conta. Se o teste acabar, veja "Trocar de provedor" logo abaixo: não muda código.
+
+1. Crie a conta em sendgrid.com.
+2. **Settings → Sender Authentication → Single Sender Verification**: cadastre e **verifique**
+   o e-mail remetente (ex.: o seu Gmail). Sem isso, o SendGrid recusa o envio.
+3. **Settings → API Keys → Create API Key**: tipo **Restricted Access**, só com **Mail Send: Full Access**
+   (a chave não consegue fazer mais nada além de enviar e-mail, se um dia vazar).
+   Copie a chave: ela aparece **uma vez só**. Guarde para o passo 4.
+
+No SMTP do SendGrid o **usuário é literalmente a palavra `apikey`** e a **senha é a chave** do passo 3.
+O `render.yaml` já preenche o servidor (`smtp.sendgrid.net`), a porta (`587`) e o usuário (`apikey`).
 
 > Com um remetente @gmail.com, parte dos e-mails pode cair no spam (o Gmail não "assina"
-> e-mails enviados por outros serviços). Com um **domínio próprio** configurado no Brevo
-> (registros SPF/DKIM), a entrega melhora muito. Para portfólio, o Gmail serve: a tela de
-> cadastro já avisa "veja também a pasta de spam".
+> e-mails enviados por outros serviços). Com um **domínio próprio** autenticado no SendGrid
+> (*Domain Authentication*: registros SPF/DKIM), a entrega melhora muito. Para portfólio, o Gmail
+> serve: a tela de cadastro já avisa "veja também a pasta de spam".
+
+**Trocar de provedor depois** (ex.: Brevo, que tem plano grátis contínuo): no Render, mude só
+`Email__Smtp__Host`, `Email__Smtp__Username`, `Email__Smtp__Password` e, se for outro, `Email__FromAddress`.
+O Render reinicia a Api com os valores novos; nenhum código ou deploy do site é necessário.
 
 ---
 
@@ -102,10 +115,8 @@ O código fala **SMTP**, então qualquer provedor serve; o Brevo tem plano grát
 | `Cors__AllowedOrigins__0` | a URL do site (passo 3), **sem barra no final** |
 | `Email__FrontendBaseUrl` | a mesma URL do site (é para onde o link do e-mail leva) |
 | `AllowedHosts` | o endereço da Api, ex.: `trocado-api.onrender.com` (se o nome estiver em uso, o Render acrescenta um sufixo: confira depois de criar e ajuste) |
-| `Email__FromAddress` | o remetente verificado no Brevo |
-| `Email__Smtp__Host` | `smtp-relay.brevo.com` |
-| `Email__Smtp__Username` | o login SMTP do Brevo |
-| `Email__Smtp__Password` | a chave SMTP do Brevo |
+| `Email__FromAddress` | o remetente verificado no SendGrid |
+| `Email__Smtp__Password` | a chave de API do SendGrid (passo 2) |
 
    A **chave do JWT** o Render gera sozinho (`generateValue` no `render.yaml`). Ninguém precisa digitá-la.
 
@@ -157,7 +168,7 @@ e publica o site no Cloudflare. Daí em diante, todo push na `main` faz isso soz
 | `/health` não responde 200 | Connection string errada: confira se é a do **Session pooler**, o usuário `postgres.<id>` e o `SSL Mode=Require`. Ou o projeto do Supabase está **pausado** (reative no painel). |
 | No navegador, erro de **CORS** | `Cors__AllowedOrigins__0` precisa ser **exatamente** a URL do site: `https://`, sem barra no final. |
 | O link do e-mail abre `localhost` | `Email__FrontendBaseUrl` não foi configurado no Render. |
-| E-mail de confirmação não chega | Remetente não verificado no Brevo, ou caiu no spam. Use o "reenviar". |
+| E-mail de confirmação não chega | Remetente não verificado no SendGrid (Single Sender Verification), chave sem permissão "Mail Send", teste do SendGrid expirado, ou caiu no spam. Use o "reenviar". |
 | "Acordando o servidor..." toda vez | Normal no plano grátis do Render depois de ~15 min sem uso. |
 | Todos os logins dão 429 | O proxy reverso está desligado e todos compartilham o IP do Render. Confira se `ASPNETCORE_ENVIRONMENT` é `Production`. |
 | A tarefa *Keep alive* parou de rodar | O GitHub desliga tarefas agendadas de repositórios sem commit por 60 dias. Faça um commit ou clique em *Enable workflow*. |

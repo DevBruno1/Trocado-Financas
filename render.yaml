@@ -36,14 +36,15 @@ services:
       - key: AllowedHosts             # o endereço desta Api no Render (ex.: trocado-api.onrender.com)
         sync: false
 
-      # E-mail de verdade (provedor SMTP, veja docs/deploy.md)
-      - key: Email__FromAddress
+      # E-mail de verdade: SendGrid por SMTP (veja docs/deploy.md).
+      # Trocar de provedor = mudar Host/Username/Password aqui; o código não muda.
+      - key: Email__FromAddress       # o remetente verificado no SendGrid
         sync: false
       - key: Email__Smtp__Host
-        sync: false
+        value: smtp.sendgrid.net
       - key: Email__Smtp__Port
         value: "587"
-      - key: Email__Smtp__Username
-        sync: false
-      - key: Email__Smtp__Password
+      - key: Email__Smtp__Username    # no SendGrid é literalmente a palavra "apikey" (não é segredo)
+        value: apikey
+      - key: Email__Smtp__Password    # a chave de API do SendGrid (segredo)
         sync: false
