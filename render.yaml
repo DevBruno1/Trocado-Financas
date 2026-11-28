@@ -36,15 +36,15 @@ services:
       - key: AllowedHosts             # o endereço desta Api no Render (ex.: trocado-api.onrender.com)
         sync: false
 
-      # E-mail de verdade: SendGrid por SMTP (veja docs/deploy.md).
+      # E-mail de verdade: Brevo por SMTP (grátis, 300 e-mails/dia; veja docs/deploy.md).
       # Trocar de provedor = mudar Host/Username/Password aqui; o código não muda.
-      - key: Email__FromAddress       # o remetente verificado no SendGrid
+      - key: Email__FromAddress       # o remetente verificado no Brevo
         sync: false
       - key: Email__Smtp__Host
-        value: smtp.sendgrid.net
+        value: smtp-relay.brevo.com
       - key: Email__Smtp__Port
         value: "587"
-      - key: Email__Smtp__Username    # no SendGrid é literalmente a palavra "apikey" (não é segredo)
-        value: apikey
-      - key: Email__Smtp__Password    # a chave de API do SendGrid (segredo)
+      - key: Email__Smtp__Username    # o "Login" da aba SMTP do Brevo (algo como xxxx@smtp-brevo.com)
+        sync: false
+      - key: Email__Smtp__Password    # a chave SMTP do Brevo (segredo)
         sync: false
