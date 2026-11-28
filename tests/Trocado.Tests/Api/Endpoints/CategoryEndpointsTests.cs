@@ -10,12 +10,16 @@ namespace Trocado.Tests.Api.Endpoints;
 // (rotas → endpoint → handler → Postgres). O handler já tem os testes das regras;
 // aqui conferimos o que é responsabilidade do endpoint: rota, status, UserId e Id da rota.
 //
-// Todos usam o mesmo TemporaryUser, então cada teste cria nomes únicos.
+// Cada teste tem o seu usuário (InitializeAsync), então um não enxerga os dados do outro.
 [Collection("Postgres")]
-public class CategoryEndpointsTests(PostgresFixture db)
+public class CategoryEndpointsTests(PostgresFixture db) : IAsyncLifetime
 {
     private const string Url = "/v1/categories";
-    private readonly HttpClient _client = db.Api.CreateClient();
+    private HttpClient _client = null!;
+
+    // Cada teste se cadastra como um usuário novo e usa o token dele
+    public async Task InitializeAsync() => _client = await db.Api.CreateAuthenticatedClientAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private static string UniqueName(string prefix = "Cat") => $"{prefix}-{Guid.NewGuid():N}"[..20];
 

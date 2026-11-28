@@ -11,9 +11,14 @@ using Trocado.Core.Responses;
 namespace Trocado.Tests.Api.Endpoints;
 
 [Collection("Postgres")]
-public class ValidationAndErrorTests(PostgresFixture db)
+public class ValidationAndErrorTests(PostgresFixture db) : IAsyncLifetime
 {
     private const string Url = "/v1/categories";
+    private HttpClient _client = null!;
+
+    // Logado: sem token, o 401 viria ANTES da validação e estes testes nem chegariam nela
+    public async Task InitializeAsync() => _client = await db.Api.CreateAuthenticatedClientAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     // ---------- AddValidation: DataAnnotations rodando na Api ----------
 
@@ -30,7 +35,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
     [MemberData(nameof(InvalidCreateBodies))]
     public async Task Post_InvalidRequest_Returns400(object body)
     {
-        var response = await db.Api.CreateClient().PostAsJsonAsync(Url, body);
+        var response = await _client.PostAsJsonAsync(Url, body);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -38,7 +43,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
     [Fact]
     public async Task Post_EmptyName_IsNotSaved()
     {
-        var client = db.Api.CreateClient();
+        var client = _client;
 
         await client.PostAsJsonAsync(Url, new { name = "", type = ETransactionType.Expense });
 
@@ -49,7 +54,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
     [Fact]
     public async Task Post_EmptyName_ReturnsTheMessageFromTheRequest()
     {
-        var response = await db.Api.CreateClient().PostAsJsonAsync(Url, new { name = "", type = ETransactionType.Expense });
+        var response = await _client.PostAsJsonAsync(Url, new { name = "", type = ETransactionType.Expense });
 
         // As mensagens das DataAnnotations do Core chegam ao cliente
         Assert.Contains("O nome da categoria é obrigatório.", await response.Content.ReadAsStringAsync());
@@ -58,7 +63,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
     [Fact]
     public async Task Put_InvalidRequest_Returns400()
     {
-        var response = await db.Api.CreateClient().PutAsJsonAsync($"{Url}/1", new { name = "" });
+        var response = await _client.PutAsJsonAsync($"{Url}/1", new { name = "" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -69,7 +74,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
         // O ASP.NET não consegue nem ler o corpo: erro de quem chamou, não do servidor
         var content = new StringContent("{ \"name\": ", System.Text.Encoding.UTF8, "application/json");
 
-        var response = await db.Api.CreateClient().PostAsync(Url, content);
+        var response = await _client.PostAsync(Url, content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Requisição inválida. Confira os dados enviados.", await response.Content.ReadAsStringAsync());
@@ -85,7 +90,7 @@ public class ValidationAndErrorTests(PostgresFixture db)
             builder.ConfigureTestServices(services =>
                 services.AddScoped<ICategoryHandler, ExplodingCategoryHandler>()));
 
-        var response = await factory.CreateClient().GetAsync(Url);
+        var response = await (await factory.CreateAuthenticatedClientAsync()).GetAsync(Url);
         var text = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);

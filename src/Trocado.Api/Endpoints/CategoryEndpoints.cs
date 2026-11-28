@@ -1,4 +1,5 @@
-using Trocado.Api.Common;
+using System.Security.Claims;
+using Trocado.Api.Auth;
 using Trocado.Core.Handlers;
 using Trocado.Core.Models;
 using Trocado.Core.Requests.Categories;
@@ -11,7 +12,8 @@ public static class CategoryEndpoints
     public static void MapCategoryEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("v1/categories")
-            .WithTags("Categories");
+            .WithTags("Categories")
+            .RequireAuthorization(); // sem token válido → 401
 
         group.MapPost("/", CreateAsync)
             .WithName("Categories: Create")
@@ -55,12 +57,12 @@ public static class CategoryEndpoints
             .Produces<Response<Category?>>(StatusCodes.Status409Conflict);
     }
 
-    // Em todos os endpoints: o dono vem do servidor, nunca do JSON ([JsonIgnore] no Request),
+    // Em todos os endpoints: o dono vem do TOKEN assinado (user.GetUserId()), nunca do JSON ([JsonIgnore] no Request) nem da URL,
     // e o status HTTP é o que o handler decidiu — o endpoint só repassa.
 
-    private static async Task<IResult> CreateAsync(ICategoryHandler handler, CreateCategoryRequest request)
+    private static async Task<IResult> CreateAsync(ICategoryHandler handler, ClaimsPrincipal user, CreateCategoryRequest request)
     {
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.CreateAsync(request);
 
@@ -69,37 +71,37 @@ public static class CategoryEndpoints
             : TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetByIdAsync(ICategoryHandler handler, long id)
+    private static async Task<IResult> GetByIdAsync(ICategoryHandler handler, ClaimsPrincipal user, long id)
     {
-        var request = new GetCategoryByIdRequest { Id = id, UserId = TemporaryUser.Id };
+        var request = new GetCategoryByIdRequest { Id = id, UserId = user.GetUserId() };
 
         var result = await handler.GetByIdAsync(request);
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetAllAsync(ICategoryHandler handler)
+    private static async Task<IResult> GetAllAsync(ICategoryHandler handler, ClaimsPrincipal user)
     {
-        var request = new GetAllCategoriesRequest { UserId = TemporaryUser.Id };
+        var request = new GetAllCategoriesRequest { UserId = user.GetUserId() };
 
         var result = await handler.GetAllAsync(request);
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> UpdateAsync(ICategoryHandler handler, long id, UpdateCategoryRequest request)
+    private static async Task<IResult> UpdateAsync(ICategoryHandler handler, ClaimsPrincipal user, long id, UpdateCategoryRequest request)
     {
         request.Id = id; // a rota manda: um "id" diferente no corpo é ignorado
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.UpdateAsync(request);
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> DeleteAsync(ICategoryHandler handler, long id)
+    private static async Task<IResult> DeleteAsync(ICategoryHandler handler, ClaimsPrincipal user, long id)
     {
-        var request = new DeleteCategoryRequest { Id = id, UserId = TemporaryUser.Id };
+        var request = new DeleteCategoryRequest { Id = id, UserId = user.GetUserId() };
 
         var result = await handler.DeleteAsync(request);
 

@@ -9,10 +9,14 @@ namespace Trocado.Tests.Api.Endpoints;
 // HTTP de ponta a ponta. As regras estão no GoalHandlerTests; aqui: rotas (inclusive a aninhada),
 // status, Location, ids vindos da rota, validação e o JSON sem ciclo.
 [Collection("Postgres")]
-public class GoalEndpointsTests(PostgresFixture db)
+public class GoalEndpointsTests(PostgresFixture db) : IAsyncLifetime
 {
     private const string Url = "/v1/goals";
-    private readonly HttpClient _client = db.Api.CreateClient();
+    private HttpClient _client = null!;
+
+    // Cada teste se cadastra como um usuário novo e usa o token dele
+    public async Task InitializeAsync() => _client = await db.Api.CreateAuthenticatedClientAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private async Task<Goal> CreateGoalAsync(decimal target = 1000m)
     {

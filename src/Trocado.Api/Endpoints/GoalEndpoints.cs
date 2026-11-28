@@ -1,4 +1,5 @@
-using Trocado.Api.Common;
+using System.Security.Claims;
+using Trocado.Api.Auth;
 using Trocado.Core.Handlers;
 using Trocado.Core.Models;
 using Trocado.Core.Requests.Goals;
@@ -11,7 +12,8 @@ public static class GoalEndpoints
     public static void MapGoalEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("v1/goals")
-            .WithTags("Goals");
+            .WithTags("Goals")
+            .RequireAuthorization(); // sem token válido → 401
 
         // ---------- Meta ----------
 
@@ -69,11 +71,11 @@ public static class GoalEndpoints
             .Produces<Response<GoalContribution?>>(StatusCodes.Status409Conflict);
     }
 
-    // Mesmas regras dos outros endpoints: o dono vem do servidor e o status é o que o handler decidiu.
+    // Mesmas regras dos outros endpoints: o dono vem do token e o status é o que o handler decidiu.
 
-    private static async Task<IResult> CreateAsync(IGoalHandler handler, CreateGoalRequest request)
+    private static async Task<IResult> CreateAsync(IGoalHandler handler, ClaimsPrincipal user, CreateGoalRequest request)
     {
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.CreateAsync(request);
 
@@ -82,42 +84,42 @@ public static class GoalEndpoints
             : TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetByIdAsync(IGoalHandler handler, long id)
+    private static async Task<IResult> GetByIdAsync(IGoalHandler handler, ClaimsPrincipal user, long id)
     {
-        var result = await handler.GetByIdAsync(new GetGoalByIdRequest { Id = id, UserId = TemporaryUser.Id });
+        var result = await handler.GetByIdAsync(new GetGoalByIdRequest { Id = id, UserId = user.GetUserId() });
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetAllAsync(IGoalHandler handler)
+    private static async Task<IResult> GetAllAsync(IGoalHandler handler, ClaimsPrincipal user)
     {
-        var result = await handler.GetAllAsync(new GetAllGoalsRequest { UserId = TemporaryUser.Id });
+        var result = await handler.GetAllAsync(new GetAllGoalsRequest { UserId = user.GetUserId() });
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> UpdateAsync(IGoalHandler handler, long id, UpdateGoalRequest request)
+    private static async Task<IResult> UpdateAsync(IGoalHandler handler, ClaimsPrincipal user, long id, UpdateGoalRequest request)
     {
         request.Id = id; // a rota manda
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.UpdateAsync(request);
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> DeleteAsync(IGoalHandler handler, long id)
+    private static async Task<IResult> DeleteAsync(IGoalHandler handler, ClaimsPrincipal user, long id)
     {
-        var result = await handler.DeleteAsync(new DeleteGoalRequest { Id = id, UserId = TemporaryUser.Id });
+        var result = await handler.DeleteAsync(new DeleteGoalRequest { Id = id, UserId = user.GetUserId() });
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> CreateContributionAsync(IGoalHandler handler, long goalId,
+    private static async Task<IResult> CreateContributionAsync(IGoalHandler handler, ClaimsPrincipal user, long goalId,
         CreateGoalContributionRequest request)
     {
         request.GoalId = goalId; // a meta vem da rota, nunca do corpo
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.CreateContributionAsync(request);
 
@@ -127,11 +129,11 @@ public static class GoalEndpoints
             : TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> DeleteContributionAsync(IGoalHandler handler, long goalId, long id)
+    private static async Task<IResult> DeleteContributionAsync(IGoalHandler handler, ClaimsPrincipal user, long goalId, long id)
     {
         var result = await handler.DeleteContributionAsync(new DeleteGoalContributionRequest
         {
-            GoalId = goalId, Id = id, UserId = TemporaryUser.Id,
+            GoalId = goalId, Id = id, UserId = user.GetUserId(),
         });
 
         return TypedResults.Json(result, statusCode: result.StatusCode);

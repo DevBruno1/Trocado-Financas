@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Trocado.Api.Auth;
 using Trocado.Api.Common;
 using Trocado.Core;
 using Trocado.Core.Handlers;
@@ -12,7 +14,8 @@ public static class TransactionEndpoints
     public static void MapTransactionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("v1/transactions")
-            .WithTags("Transactions");
+            .WithTags("Transactions")
+            .RequireAuthorization(); // sem token válido → 401
 
         group.MapPost("/", CreateAsync)
             .WithName("Transactions: Create")
@@ -54,11 +57,11 @@ public static class TransactionEndpoints
             .Produces<Response<Transaction?>>(StatusCodes.Status404NotFound);
     }
 
-    // Mesmas regras do CategoryEndpoints: o dono vem do servidor e o status é o que o handler decidiu.
+    // Mesmas regras do CategoryEndpoints: o dono vem do token e o status é o que o handler decidiu.
 
-    private static async Task<IResult> CreateAsync(ITransactionHandler handler, CreateTransactionRequest request)
+    private static async Task<IResult> CreateAsync(ITransactionHandler handler, ClaimsPrincipal user, CreateTransactionRequest request)
     {
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.CreateAsync(request);
 
@@ -67,9 +70,9 @@ public static class TransactionEndpoints
             : TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> GetByIdAsync(ITransactionHandler handler, long id)
+    private static async Task<IResult> GetByIdAsync(ITransactionHandler handler, ClaimsPrincipal user, long id)
     {
-        var request = new GetTransactionByIdRequest { Id = id, UserId = TemporaryUser.Id };
+        var request = new GetTransactionByIdRequest { Id = id, UserId = user.GetUserId() };
 
         var result = await handler.GetByIdAsync(request);
 
@@ -79,7 +82,7 @@ public static class TransactionEndpoints
     // GET sem corpo: os dados vêm da query string (?startDate=2026-11-01&endDate=...&pageNumber=2).
     // Só estes 4 parâmetros são lidos da URL. NÃO usamos [AsParameters] no request inteiro porque
     // ele leria TODA propriedade pública, inclusive o UserId: "?userId=<de outra pessoa>".
-    private static async Task<IResult> GetByPeriodAsync(ITransactionHandler handler,
+    private static async Task<IResult> GetByPeriodAsync(ITransactionHandler handler, ClaimsPrincipal user,
         DateOnly? startDate, DateOnly? endDate,
         int pageNumber = Configuration.DefaultPageNumber,
         int pageSize = Configuration.DefaultPageSize)
@@ -90,7 +93,7 @@ public static class TransactionEndpoints
             EndDate = endDate,
             PageNumber = pageNumber,
             PageSize = pageSize,
-            UserId = TemporaryUser.Id,
+            UserId = user.GetUserId(),
         };
 
         // Montamos o request aqui, então o AddValidation não o enxerga: validamos na mão
@@ -103,19 +106,19 @@ public static class TransactionEndpoints
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> UpdateAsync(ITransactionHandler handler, long id, UpdateTransactionRequest request)
+    private static async Task<IResult> UpdateAsync(ITransactionHandler handler, ClaimsPrincipal user, long id, UpdateTransactionRequest request)
     {
         request.Id = id; // a rota manda: um "id" diferente no corpo é ignorado
-        request.UserId = TemporaryUser.Id;
+        request.UserId = user.GetUserId();
 
         var result = await handler.UpdateAsync(request);
 
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
-    private static async Task<IResult> DeleteAsync(ITransactionHandler handler, long id)
+    private static async Task<IResult> DeleteAsync(ITransactionHandler handler, ClaimsPrincipal user, long id)
     {
-        var request = new DeleteTransactionRequest { Id = id, UserId = TemporaryUser.Id };
+        var request = new DeleteTransactionRequest { Id = id, UserId = user.GetUserId() };
 
         var result = await handler.DeleteAsync(request);
 

@@ -10,13 +10,17 @@ namespace Trocado.Tests.Api.Endpoints;
 // As regras de negócio já estão testadas no TransactionHandlerTests; aqui o foco é o que
 // é do endpoint: rota, status, Location, UserId, Id da rota, query string e validação.
 //
-// Todos os testes usam o mesmo TemporaryUser. Para um não enxergar os lançamentos do outro,
-// cada teste de período usa um ANO só dele.
+// Cada teste tem o seu usuário (InitializeAsync). O ano aleatório por teste ficou como reforço:
+// deixa óbvio, ao ler o teste, que as datas não colidem com as de nenhum outro.
 [Collection("Postgres")]
-public class TransactionEndpointsTests(PostgresFixture db)
+public class TransactionEndpointsTests(PostgresFixture db) : IAsyncLifetime
 {
     private const string Url = "/v1/transactions";
-    private readonly HttpClient _client = db.Api.CreateClient();
+    private HttpClient _client = null!;
+
+    // Cada teste se cadastra como um usuário novo e usa o token dele
+    public async Task InitializeAsync() => _client = await db.Api.CreateAuthenticatedClientAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     // Ano aleatório e distante: os lançamentos deste teste ficam isolados dos outros
     private readonly int _year = Random.Shared.Next(2100, 9000);
@@ -43,7 +47,7 @@ public class TransactionEndpointsTests(PostgresFixture db)
         return (await response.Content.ReadFromJsonAsync<Response<Transaction?>>())!.Data!;
     }
 
-    // Cria direto no banco um lançamento de OUTRO usuário (pela Api não dá: o dono é sempre o TemporaryUser)
+    // Cria direto no banco um lançamento de OUTRO usuário (pela Api, o dono é sempre quem está logado)
     private async Task<Transaction> SeedForAnotherUserAsync(DateOnly date)
     {
         var otherUser = Guid.NewGuid();
