@@ -174,3 +174,20 @@ html[data-theme="dark"] body {
 .card-link:hover {
     border-color: var(--mud-palette-primary) !important;
 }
+
+/* Faixa "acordando o servidor": fina, no RODAPÉ (no topo, cobriria a barra do app), nos dois temas */
+.wake-up-banner {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+    font-size: .875rem;
+    background-color: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    border-top: 1px solid var(--mud-palette-lines-default);
+}

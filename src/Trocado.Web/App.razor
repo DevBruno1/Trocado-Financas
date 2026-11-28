@@ -9,6 +9,9 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
+@* Aviso "acordando o servidor" (Api no Render grátis dorme sem uso) *@
+<ServerWakeUp />
+
 <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         @* AuthorizeRouteView: antes de mostrar a página, confere o [Authorize] dela *@

@@ -26,6 +26,20 @@ public class ApiClient(HttpClient http)
     public Task<Response<T>> DeleteAsync<T>(string url)
         => SendAsync(() => http.DeleteAsync(url), (status, message) => new Response<T>(default, status, message));
 
+    // A Api está de pé (e falando com o banco)? Usado pelo aviso "acordando o servidor"
+    public async Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await http.GetAsync("health", cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+    }
+
     // Listas paginadas: o mesmo envelope, com TotalCount/CurrentPage/PageSize a mais
     public Task<PagedResponse<T>> GetPagedAsync<T>(string url)
         => SendAsync(() => http.GetAsync(url),

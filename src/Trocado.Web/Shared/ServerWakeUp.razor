@@ -1,0 +1,57 @@
+@inject ApiClient Api
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* A Api no Render grátis "dorme" sem uso e leva ~1 min para acordar. Sem aviso, o site parece
+   travado. Este componente pergunta ao /health assim que o app abre: se demorar mais que 2 s,
+   mostra uma faixa explicando; quando a Api responde, a faixa some. Com a Api acordada, ninguém vê nada. *@
+@if (_waking)
+{
+    <div class="wake-up-banner" role="status">
+        <MudProgressCircular Indeterminate Size="Size.Small" Color="Color.Primary" Class="mr-3" />
+        <span>Acordando o servidor... no primeiro acesso isso leva cerca de 1 minuto.</span>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan GracePeriod = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromMinutes(3);
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private bool _waking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var firstPing = Api.IsHealthyAsync(_cancellation.Token);
+
+        // Respondeu rápido e bem: a Api já estava acordada
+        if (await Task.WhenAny(firstPing, Task.Delay(GracePeriod)) == firstPing && firstPing.Result)
+            return;
+
+        _waking = true;
+        StateHasChanged();
+
+        var deadline = DateTime.UtcNow + GiveUpAfter;
+        var healthy = await firstPing;
+        var sawFailure = !healthy;
+        while (!healthy && DateTime.UtcNow < deadline && !_cancellation.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            healthy = await Api.IsHealthyAsync(_cancellation.Token);
+        }
+
+        // Some a faixa: acordou (ou desistimos; daí as telas mostram o erro de conexão de sempre)
+        _waking = false;
+
+        // Render dormindo: a requisição só ESPERA, e os dados chegam sozinhos (sawFailure = false).
+        // Api que estava FORA e voltou: a tela ficou com "não foi possível conectar"; recarrega.
+        if (healthy && sawFailure)
+            Navigation.Refresh(forceReload: true);
+    }
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

@@ -74,6 +74,23 @@ public class ApiClientTests
         Assert.StartsWith("Não foi possível conectar ao servidor.", result.Message);
     }
 
+    // Base do aviso "acordando o servidor"
+    [Theory]
+    [InlineData(HttpStatusCode.OK, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, false)] // /health com o banco fora do ar
+    public async Task IsHealthy_FollowsTheHealthEndpoint(HttpStatusCode status, bool expected)
+    {
+        var api = Client(new FakeApi(() => new HttpResponseMessage(status)));
+
+        Assert.Equal(expected, await api.IsHealthyAsync());
+    }
+
+    [Fact]
+    public async Task IsHealthy_ApiOffline_IsFalse_NotAnException()
+    {
+        Assert.False(await Client(new OfflineApi()).IsHealthyAsync());
+    }
+
     [Fact]
     public async Task UnexpectedBody_ReturnsTheGenericMessage()
     {
