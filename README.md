@@ -1,0 +1,107 @@
+# Trocado
+
+**Suas finanças, com clareza.** Um app de finanças pessoais feito em .NET 10 e Blazor, no ar e de graça.
+
+🔗 **https://trocado.pages.dev**
+
+![Painel do mês no tema escuro](docs/images/01-painel-escuro.jpg)
+
+> A Api roda no plano grátis do Render, que "dorme" sem uso. No primeiro acesso, o site mostra
+> "Acordando o servidor..." por cerca de 1 minuto. Depois disso, fica rápido.
+
+## O que dá para fazer
+
+- **Lançamentos** de receitas e despesas, por mês e por categoria
+- **Orçamento por categoria**: um limite mensal para cada despesa, com barra que muda de cor perto do limite
+- **Painel do mês**: receitas, despesas, saldo, quanto resta de cada orçamento e de onde veio o dinheiro
+- **Metas** (uma viagem, uma reserva de emergência) com depósitos, retiradas e progresso
+- **Relatório mensal** para baixar em **PDF** ou **CSV** (abre direto no Excel em português)
+- **Conta com confirmação de e-mail**: só entra quem confirmou
+- **Tema claro e escuro**, seguindo o sistema ou a escolha do usuário
+- Layout que funciona no celular
+
+| Lançamentos | Metas | Tema claro |
+|---|---|---|
+| ![Lista de lançamentos](docs/images/02-lancamentos.jpg) | ![Metas com progresso](docs/images/03-metas.jpg) | ![Painel no tema claro](docs/images/04-painel-claro.jpg) |
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Api | .NET 10, ASP.NET Core **Minimal API** |
+| Dados | Entity Framework Core + **PostgreSQL** (Npgsql, nomes em snake_case) |
+| Autenticação | **ASP.NET Identity** + **JWT**, rate limiting no login, bloqueio após 5 tentativas |
+| Front-end | **Blazor WebAssembly** + MudBlazor |
+| Relatórios e e-mail | QuestPDF, MailKit (SMTP) |
+| Testes | xUnit + **Testcontainers** (Postgres de verdade em Docker) + WebApplicationFactory |
+| Entrega | Docker, **GitHub Actions** (CI/CD), Render, Cloudflare Pages, Supabase, Brevo |
+
+## Arquitetura
+
+```
+src/
+  Trocado.Core   regras compartilhadas: modelos, requests (com validação), respostas, contratos dos handlers
+  Trocado.Api    Minimal API: endpoints, handlers com EF Core, Identity/JWT, e-mail, relatórios
+  Trocado.Web    Blazor WebAssembly: telas, autenticação no navegador, handlers que chamam a Api
+tests/
+  Trocado.Tests  testes de unidade, de integração com banco e de ponta a ponta na Api
+```
+
+O `Core` é compartilhado pela Api e pelo Blazor: a mesma validação de um formulário roda no navegador e no servidor.
+
+```
+Navegador (Blazor) ──HTTPS + JWT──► Api (Render, Docker) ──► PostgreSQL (Supabase)
+        ▲                                │
+        └──── link de confirmação ◄──── e-mail (Brevo, SMTP)
+```
+
+### Decisões que valem a pena contar
+
+- **Simples de propósito.** A primeira versão usava Clean Architecture completa (repositórios, Unit of Work, várias camadas). Para o tamanho do problema, era peso sem benefício. O projeto recomeçou com três projetos e o `DbContext` direto nos handlers.
+- **Toda resposta tem o mesmo formato** (`data`, `message`, `statusCode`), inclusive erros. Um handler global transforma exceções inesperadas em 500 sem expor detalhes.
+- **O usuário vem sempre do token, nunca do corpo da requisição.** Pedir um recurso de outro usuário devolve 404, e não 403, para não revelar que ele existe.
+- **Dinheiro é arredondado como as pessoas esperam.** O `Math.Round` do .NET usa, por padrão, o arredondamento bancário (106,25 → 106,2). Aqui usamos `MidpointRounding.AwayFromZero`.
+- **Os links de e-mail sobrevivem a reinícios.** As chaves que assinam esses links ficam no banco, e não no disco do container, que o Render apaga a cada deploy.
+- **CSV seguro para o Excel:** separador `;`, BOM e proteção contra *CSV injection* (célula começando com `=`).
+
+## Rodando na sua máquina
+
+Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download) e Docker.
+
+```bash
+# 1. Banco (Postgres na porta 5433) e caixa de e-mail falsa (Mailpit)
+docker compose up -d postgres mailpit
+
+# 2. Chave do JWT, guardada fora do repositório (user-secrets)
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)" --project src/Trocado.Api
+
+# 3. Api em http://localhost:5007 (aplica as migrations na subida)
+dotnet run --project src/Trocado.Api -- --Database:MigrateOnStartup=true
+
+# 4. Em outro terminal, o site em http://localhost:5116
+dotnet run --project src/Trocado.Web
+```
+
+Os e-mails de confirmação não saem da sua máquina: aparecem em **http://localhost:8025** (Mailpit).
+
+## Testes
+
+```bash
+dotnet test
+```
+
+São **421 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+
+## Deploy
+
+Cada push na `main` roda o build e todos os testes. **Só se tudo passar**, o GitHub Actions publica a Api no Render e o site no Cloudflare Pages. Nenhum segredo fica no repositório: connection string, chave do JWT e chave do SMTP ficam nas configurações dos serviços.
+
+O passo a passo completo, do zero e de graça, está em [docs/deploy.md](docs/deploy.md).
+
+## Próximos passos
+
+- Carteiras (conta corrente, cartão, dinheiro)
+- Contas recorrentes com lembrete por e-mail
+- Importação de extrato bancário (CSV/OFX)
+- Receita prevista por categoria
+- Recuperação de senha e refresh token
