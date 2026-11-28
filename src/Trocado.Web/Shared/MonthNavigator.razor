@@ -1,0 +1,22 @@
+@inject NavigationManager Navigation
+
+@* ‹ Novembro de 2026 › [Hoje] — usado no painel e nos lançamentos.
+   Muda o ?mes= da URL; a página que usa reage no OnParametersSetAsync. *@
+<div class="d-flex align-center gap-2">
+    <MudIconButton Icon="@Icons.Material.Outlined.ChevronLeft" OnClick="() => GoTo(Month.Previous())" aria-label="Mês anterior" />
+    <MudText Typo="Typo.h5" Style="min-width: 210px; text-align: center;">@Month.Title</MudText>
+    <MudIconButton Icon="@Icons.Material.Outlined.ChevronRight" OnClick="() => GoTo(Month.Next())" aria-label="Próximo mês" />
+    @if (Month != MonthPeriod.From(Today))
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => GoTo(MonthPeriod.From(Today))">Hoje</MudButton>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MonthPeriod Month { get; set; }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private void GoTo(MonthPeriod month)
+        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("mes", month.QueryValue));
+}

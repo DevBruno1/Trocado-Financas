@@ -13,6 +13,15 @@
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" type="image/png" href="favicon.png" />
+    <script>
+        // Roda ANTES do Blazor carregar (que leva 1-2 s): sem isto, quem usa tema escuro vê a tela
+        // piscar branca na abertura. Mesma regra do ThemeState: a escolha salva vence o sistema.
+        (function () {
+            var saved = localStorage.getItem("trocado.theme");
+            var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            if (dark) document.documentElement.setAttribute("data-theme", "dark");
+        })();
+    </script>
     <script type="importmap"></script>
 </head>
 

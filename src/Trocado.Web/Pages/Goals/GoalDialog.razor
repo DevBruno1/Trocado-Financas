@@ -1,0 +1,85 @@
+@using Trocado.Core.Requests.Goals
+@inject IGoalHandler GoalHandler
+
+@* Criar e editar meta, com o CreateGoalRequest do Core (na edição, vira UpdateGoalRequest) *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(IsEdit ? "Editar meta" : "Nova meta")</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <EditForm id="goal-form" Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Nome"
+                          Placeholder="Viagem, reserva de emergência..."
+                          Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            <MudNumericField T="decimal" @bind-Value="_model.TargetAmount" For="@(() => _model.TargetAmount)"
+                             Label="Quanto quer juntar" Adornment="Adornment.Start" AdornmentText="R$" Format="N2"
+                             HideSpinButtons Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            <MudDatePicker @bind-Date="PickerDeadline" Label="Prazo (opcional)" Variant="Variant.Outlined"
+                           DateFormat="dd/MM/yyyy" Editable="true" Clearable="true"
+                           HelperText="Sem prazo, a meta fica no fim da lista." />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="goal-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Salvando..." : "Salvar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public Goal? Goal { get; set; } // null = criar
+
+    private bool IsEdit => Goal is not null;
+    private CreateGoalRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private DateTime? PickerDeadline
+    {
+        get => _model.Deadline?.ToDateTime(TimeOnly.MinValue);
+        set => _model.Deadline = value is null ? null : DateOnly.FromDateTime(value.Value);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Goal is not null)
+            _model = new CreateGoalRequest { Name = Goal.Name, TargetAmount = Goal.TargetAmount, Deadline = Goal.Deadline };
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = IsEdit
+            ? await GoalHandler.UpdateAsync(new UpdateGoalRequest
+            {
+                Id = Goal!.Id, Name = _model.Name, TargetAmount = _model.TargetAmount, Deadline = _model.Deadline,
+            })
+            : await GoalHandler.CreateAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            MudDialog.Close(DialogResult.Ok(result.Data?.Id));
+            return;
+        }
+
+        _error = result.Message;
+        _busy = false;
+    }
+}

@@ -5,7 +5,6 @@
 @inject ICategoryHandler CategoryHandler
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject NavigationManager Navigation
 
 <PageTitle>Lançamentos · Trocado</PageTitle>
 
@@ -19,14 +18,8 @@
 </div>
 
 @* Navegação por mês. O mês fica na URL (?mes=2026-11): F5 e link compartilhado mantêm o mês. *@
-<div class="d-flex align-center gap-2 mb-6">
-    <MudIconButton Icon="@Icons.Material.Outlined.ChevronLeft" OnClick="() => GoToMonth(_month.Previous())" aria-label="Mês anterior" />
-    <MudText Typo="Typo.h5" Style="min-width: 210px; text-align: center;">@_month.Title</MudText>
-    <MudIconButton Icon="@Icons.Material.Outlined.ChevronRight" OnClick="() => GoToMonth(_month.Next())" aria-label="Próximo mês" />
-    @if (_month != MonthPeriod.From(Today))
-    {
-        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => GoToMonth(MonthPeriod.From(Today))">Hoje</MudButton>
-    }
+<div class="mb-6">
+    <MonthNavigator Month="_month" />
 </div>
 
 @if (_loading)
@@ -135,9 +128,6 @@ else
     }
 
     private Task GoToPageAsync(int pageNumber) => LoadPageAsync(pageNumber);
-
-    private void GoToMonth(MonthPeriod month)
-        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("mes", month.QueryValue));
 
     private async Task OpenDialogAsync(Transaction? transaction)
     {

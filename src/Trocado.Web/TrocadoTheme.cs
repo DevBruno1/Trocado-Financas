@@ -43,6 +43,44 @@ public static class TrocadoTheme
             TableLines = "#EFECE6",
         },
 
+        // Escuro na mesma linguagem: neutros QUENTES (não preto puro + cinza azulado genérico).
+        // O pinho escuro sumiria no fundo escuro, então o acento clareia para um verde-sálvia;
+        // o latão e o tijolo também clareiam para manter o contraste de leitura.
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#8CC5B0",          // sálvia: o pinho "aceso" para fundo escuro
+            PrimaryContrastText = "#10201B",
+            Secondary = "#CDAE7A",        // latão claro
+            Tertiary = "#8FA9CC",
+            Success = "#7FC49B",
+            Warning = "#E0B15C",
+            Error = "#E0796A",            // tijolo claro
+            Info = "#8FA9CC",
+
+            Black = "#0E0E0D",
+            Background = "#141413",       // carvão quente
+            BackgroundGray = "#1A1918",
+            Surface = "#1C1B19",
+            AppbarBackground = "rgba(20, 20, 19, 0.82)",
+            AppbarText = "#ECEAE4",
+            DrawerBackground = "#141413",
+            DrawerText = "#ECEAE4",
+            DrawerIcon = "#A19D94",
+
+            TextPrimary = "#ECEAE4",      // papel, invertido
+            TextSecondary = "#A19D94",
+            TextDisabled = "#6B6862",
+            ActionDefault = "#A19D94",
+            ActionDisabled = "#5A5751",
+            ActionDisabledBackground = "#2A2926",
+            Divider = "#2E2C28",
+            LinesDefault = "#2E2C28",
+            LinesInputs = "#45423D",
+            TableLines = "#262522",
+            TableHover = "rgba(236, 234, 228, 0.04)",
+            OverlayDark = "rgba(0, 0, 0, 0.6)",
+        },
+
         Typography = new Typography
         {
             Default = new DefaultTypography { FontFamily = Sans, FontSize = ".9375rem", LineHeight = "1.6", LetterSpacing = "0" },

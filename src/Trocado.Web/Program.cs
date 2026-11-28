@@ -7,6 +7,7 @@ using Trocado.Core.Handlers;
 using Trocado.Web;
 using Trocado.Web.Auth;
 using Trocado.Web.Handlers;
+using Trocado.Web.Theme;
 
 // O app é brasileiro: datas ("novembro de 2026") e dinheiro ("R$ 1.250,00") em pt-BR,
 // qualquer que seja o idioma do navegador de quem usa.
@@ -23,6 +24,10 @@ var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
                  ?? throw new InvalidOperationException("ApiBaseUrl não configurada em wwwroot/appsettings.json.");
 
 builder.Services.AddMudServices();
+
+// ---------- Tema claro/escuro (escolha do usuário vence a do sistema) ----------
+builder.Services.AddSingleton<IThemeStorage, LocalStorageThemeStorage>();
+builder.Services.AddSingleton<ThemeState>();
 
 // ---------- Autenticação ----------
 builder.Services.AddAuthorizationCore();
@@ -42,5 +47,7 @@ builder.Services.AddHttpClient<ApiClient>(client => client.BaseAddress = new Uri
 builder.Services.AddScoped<IAccountHandler, AccountHandler>();
 builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
+builder.Services.AddScoped<IGoalHandler, GoalHandler>();
+builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
 
 await builder.Build().RunAsync();

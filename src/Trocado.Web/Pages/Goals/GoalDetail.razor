@@ -1,0 +1,175 @@
+@page "/metas/{Id:long}"
+@using Trocado.Core.Requests.Goals
+@inject IGoalHandler GoalHandler
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@(_goal?.Name ?? "Meta") · Trocado</PageTitle>
+
+<MudButton Href="/metas" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack" Class="mb-6 ml-n2">Metas</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_goal is null)
+{
+    <MudAlert Severity="Severity.Warning">@(_error ?? "Meta não encontrada.")</MudAlert>
+}
+else
+{
+    var percent = Progress.Percent(_goal.CurrentAmount, _goal.TargetAmount);
+
+    <div class="d-flex flex-wrap align-start justify-space-between gap-4 mb-8">
+        <div>
+            <MudText Class="eyebrow mb-2">@(_goal.Deadline is { } d ? $"Prazo: {d:dd/MM/yyyy}" : "Sem prazo")</MudText>
+            <MudText Typo="Typo.h2">@_goal.Name</MudText>
+        </div>
+        <div class="d-flex gap-1">
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="EditAsync" aria-label="Editar meta" />
+            <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" OnClick="DeleteGoalAsync" aria-label="Excluir meta" />
+        </div>
+    </div>
+
+    <MudPaper Outlined Class="pa-8 mb-8">
+        <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-5">
+            <div>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-1">Guardado</MudText>
+                <div class="figure" style="font-size: 3.25rem;">@Money.Format(_goal.CurrentAmount)</div>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    de @Money.Format(_goal.TargetAmount) · @percent%
+                    @if (_goal.TargetAmount > _goal.CurrentAmount)
+                    {
+                        <span> · faltam @Money.Format(_goal.TargetAmount - _goal.CurrentAmount)</span>
+                    }
+                </MudText>
+            </div>
+            <div class="d-flex gap-2">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Remove"
+                           OnClick="() => ContributeAsync(EContributionType.Withdrawal)" Disabled="_goal.CurrentAmount <= 0">Retirar</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                           OnClick="() => ContributeAsync(EContributionType.Deposit)">Depositar</MudButton>
+            </div>
+        </div>
+        <MudProgressLinear Class="thin" Color="Color.Primary" Value="Progress.Bar(_goal.CurrentAmount, _goal.TargetAmount)" />
+    </MudPaper>
+
+    <MudText Typo="Typo.h6" Class="mb-3">Extrato</MudText>
+    @if (_goal.Contributions.Count == 0)
+    {
+        <MudPaper Outlined Class="pa-6">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Nenhum depósito ainda. Que tal o primeiro?</MudText>
+        </MudPaper>
+    }
+    else
+    {
+        @* A Api já devolve do mais recente para o mais antigo *@
+        <MudPaper Outlined>
+            @for (var i = 0; i < _goal.Contributions.Count; i++)
+            {
+                var contribution = _goal.Contributions[i];
+                var isDeposit = contribution.Type == EContributionType.Deposit;
+                if (i > 0)
+                {
+                    <MudDivider />
+                }
+                <div class="d-flex align-center px-5 py-3 gap-4">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="width: 48px;">@contribution.Date.ToString("dd/MM")</MudText>
+                    <MudText Class="flex-grow-1">@(isDeposit ? "Depósito" : "Retirada")</MudText>
+                    <MudText Style="font-weight: 600;" Class="@(isDeposit ? "mud-success-text" : string.Empty)">
+                        @Money.Signed(contribution.Amount, isDeposit)
+                    </MudText>
+                    <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small"
+                                   OnClick="() => DeleteContributionAsync(contribution)" aria-label="Excluir aporte" />
+                </div>
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Goal? _goal;
+    private bool _loading = true;
+    private string? _error;
+
+    private static readonly DialogOptions Options = new() { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await GoalHandler.GetByIdAsync(new GetGoalByIdRequest { Id = Id });
+        _goal = result.Data;
+        _error = result.IsSuccess ? null : result.Message;
+        _loading = false;
+    }
+
+    private async Task ContributeAsync(EContributionType type)
+    {
+        var parameters = new DialogParameters<ContributionDialog> { { x => x.Goal, _goal! }, { x => x.Type, type } };
+        var dialog = await DialogService.ShowAsync<ContributionDialog>(null, parameters, Options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add(result.Data as string ?? "Aporte registrado.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task EditAsync()
+    {
+        var parameters = new DialogParameters<GoalDialog> { { x => x.Goal, _goal } };
+        var dialog = await DialogService.ShowAsync<GoalDialog>(null, parameters, Options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add("Meta atualizada.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteGoalAsync()
+    {
+        // Cascade na Api: os aportes vão junto. A confirmação diz isso com todas as letras.
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Excluir meta",
+            $"Excluir \"{_goal!.Name}\" e todo o extrato de aportes? Isso não pode ser desfeito.",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await GoalHandler.DeleteAsync(new DeleteGoalRequest { Id = _goal.Id });
+        Snackbar.Add(result.Message ?? "Não foi possível excluir.", result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+            Navigation.NavigateTo("/metas");
+    }
+
+    private async Task DeleteContributionAsync(GoalContribution contribution)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Excluir aporte",
+            $"Excluir {Money.Format(contribution.Amount)} de {contribution.Date:dd/MM}?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await GoalHandler.DeleteContributionAsync(new DeleteGoalContributionRequest
+        {
+            GoalId = _goal!.Id, Id = contribution.Id,
+        });
+
+        // 409 quando excluir o depósito deixaria o saldo negativo: a Api explica o porquê
+        Snackbar.Add(result.Message ?? "Não foi possível excluir.", result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+            await LoadAsync();
+    }
+}

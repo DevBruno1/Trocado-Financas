@@ -1,0 +1,81 @@
+@using Trocado.Core.Requests.Goals
+@inject IGoalHandler GoalHandler
+
+@* Depositar ou retirar. O tipo chega definido pelo botão que abriu o diálogo. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(IsDeposit ? "Depositar" : "Retirar")</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            @Goal.Name · saldo de @Money.Format(Goal.CurrentAmount)
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            @* 409 "Saldo insuficiente na meta." vem daqui *@
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <EditForm id="contribution-form" Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <MudNumericField T="decimal" @bind-Value="_model.Amount" For="@(() => _model.Amount)"
+                             Label="Valor" Adornment="Adornment.Start" AdornmentText="R$" Format="N2"
+                             HideSpinButtons Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            <MudDatePicker @bind-Date="PickerDate" Label="Data" Variant="Variant.Outlined"
+                           DateFormat="dd/MM/yyyy" Editable="true" Class="mb-1" />
+            <ValidationMessage For="@(() => _model.Date)" class="mud-error-text mud-typography-caption d-block ml-3" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="contribution-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Salvando..." : IsDeposit ? "Depositar" : "Retirar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Goal Goal { get; set; } = null!;
+    [Parameter] public EContributionType Type { get; set; } = EContributionType.Deposit;
+
+    private bool IsDeposit => Type == EContributionType.Deposit;
+    private CreateGoalContributionRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private DateTime? PickerDate
+    {
+        get => _model.Date?.ToDateTime(TimeOnly.MinValue);
+        set => _model.Date = value is null ? null : DateOnly.FromDateTime(value.Value);
+    }
+
+    protected override void OnParametersSet()
+        => _model = new CreateGoalContributionRequest
+        {
+            GoalId = Goal.Id, Type = Type, Date = DateOnly.FromDateTime(DateTime.Today),
+        };
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = await GoalHandler.CreateContributionAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            MudDialog.Close(DialogResult.Ok(result.Message));
+            return;
+        }
+
+        _error = result.Message;
+        _busy = false;
+    }
+}

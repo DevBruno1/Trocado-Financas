@@ -10,6 +10,7 @@
         <AuthorizeView>
             <MudText Typo="Typo.body2" Class="mr-3 d-none d-sm-flex mud-text-secondary">@context.User.Identity?.Name</MudText>
         </AuthorizeView>
+        <ThemeToggle />
         <MudTooltip Text="Sair">
             <MudIconButton Icon="@Icons.Material.Outlined.Logout" Color="Color.Inherit"
                            OnClick="LogoutAsync" aria-label="Sair" />

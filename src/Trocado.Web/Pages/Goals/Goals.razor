@@ -1,0 +1,95 @@
+@page "/metas"
+@using Trocado.Core.Requests.Goals
+@inject IGoalHandler GoalHandler
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+
+<PageTitle>Metas · Trocado</PageTitle>
+
+<div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
+    <div>
+        <MudText Class="eyebrow mb-2">Planejamento</MudText>
+        <MudText Typo="Typo.h2">Metas</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+               OnClick="CreateAsync">Nova meta</MudButton>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_goals.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Para onde vai o seu dinheiro?</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center">
+            Uma viagem, a reserva de emergência, o carro novo. Crie uma meta e acompanhe cada depósito.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">Criar a primeira meta</MudButton>
+    </MudPaper>
+}
+else
+{
+    @* A Api já devolve ordenado: prazo mais próximo primeiro, sem prazo no fim *@
+    <MudGrid Spacing="4">
+        @foreach (var goal in _goals)
+        {
+            var percent = Progress.Percent(goal.CurrentAmount, goal.TargetAmount);
+            <MudItem xs="12" sm="6" lg="4">
+                <MudPaper Outlined Class="pa-6 card-link" Style="height: 100%;"
+                          @onclick="@(() => Navigation.NavigateTo($"/metas/{goal.Id}"))">
+                    <div class="d-flex justify-space-between align-start mb-6">
+                        <MudText Typo="Typo.h6">@goal.Name</MudText>
+                        @if (percent >= 100)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Atingida</MudChip>
+                        }
+                    </div>
+
+                    <div class="figure mb-1">@Money.Format(goal.CurrentAmount)</div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">de @Money.Format(goal.TargetAmount)</MudText>
+
+                    <MudProgressLinear Class="thin mb-3" Color="Color.Primary" Value="Progress.Bar(goal.CurrentAmount, goal.TargetAmount)" />
+
+                    <div class="d-flex justify-space-between">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@DeadlineText(goal)</MudText>
+                        <MudText Typo="Typo.caption" Style="font-weight: 600;">@percent%</MudText>
+                    </div>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<Goal> _goals = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await GoalHandler.GetAllAsync(new GetAllGoalsRequest());
+        _goals = result.Data ?? [];
+        _error = result.IsSuccess ? null : result.Message;
+        _loading = false;
+    }
+
+    private static string DeadlineText(Goal goal)
+        => goal.Deadline is { } deadline ? $"até {deadline:MMM 'de' yyyy}" : "sem prazo";
+
+    private async Task CreateAsync()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await DialogService.ShowAsync<GoalDialog>(title: null, options);
+        var result = await dialog.Result;
+
+        // Criou: vai direto para a meta, onde estão os botões de depositar
+        if (result is { Canceled: false, Data: long id })
+            Navigation.NavigateTo($"/metas/{id}");
+    }
+}

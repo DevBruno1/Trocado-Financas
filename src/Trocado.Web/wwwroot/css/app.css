@@ -45,14 +45,14 @@ h1:focus {
 
     .loading-progress circle {
         fill: none;
-        stroke: #e0e0e0;
+        stroke: rgba(127, 127, 127, .2);
         stroke-width: 0.6rem;
         transform-origin: 50% 50%;
         transform: rotate(-90deg);
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: #1F3D36;
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -109,7 +109,7 @@ body {
     padding-inline: 12px;
 }
 .mud-nav-link.active:not(.mud-nav-link-disabled) {
-    background-color: rgba(31, 61, 54, .07);
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent); /* funciona nos dois temas */
     color: var(--mud-palette-primary);
     font-weight: 600;
 }
@@ -134,4 +134,43 @@ body {
     letter-spacing: .14em;
     text-transform: uppercase;
     color: var(--mud-palette-secondary);
+}
+
+/* ---------- Abertura (antes do Blazor carregar) nos dois temas ---------- */
+html, body {
+    background-color: #F7F6F2;
+}
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    background-color: #141413;
+    color: #ECEAE4;
+}
+
+/* ---------- Painel e metas ---------- */
+
+/* Números grandes do painel: serifa editorial, alinhamento tabular */
+.figure {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 2.5rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+}
+
+/* Barra de progresso fina e arredondada (orçamento e metas) */
+.mud-progress-linear.thin {
+    height: 6px;
+    border-radius: 999px;
+}
+.mud-progress-linear.thin .mud-progress-linear-bar {
+    border-radius: 999px;
+}
+
+/* Cartão clicável (metas): borda acende no hover, sem sombra */
+.card-link {
+    cursor: pointer;
+    transition: border-color .15s ease;
+}
+.card-link:hover {
+    border-color: var(--mud-palette-primary) !important;
 }

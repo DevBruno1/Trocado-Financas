@@ -1,0 +1,16 @@
+@using Trocado.Web.Theme
+@implements IDisposable
+@inject ThemeState Theme
+
+@* Mostra o ícone do tema PARA ONDE vai (lua no claro, sol no escuro), como a maioria dos apps *@
+<MudTooltip Text="@(Theme.IsDarkMode ? "Usar tema claro" : "Usar tema escuro")">
+    <MudIconButton Icon="@(Theme.IsDarkMode ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+                   Color="Color.Inherit" OnClick="Theme.ToggleAsync"
+                   aria-label="@(Theme.IsDarkMode ? "Usar tema claro" : "Usar tema escuro")" />
+</MudTooltip>
+
+@code {
+    protected override void OnInitialized() => Theme.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Theme.Changed -= OnChanged;
+}

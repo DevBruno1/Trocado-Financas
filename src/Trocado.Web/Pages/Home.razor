@@ -1,14 +1,160 @@
 @page "/"
+@using Trocado.Core.Requests.Summary
+@using Trocado.Core.Responses.Summary
+@inject ISummaryHandler SummaryHandler
 
 <PageTitle>Início · Trocado</PageTitle>
 
-<AuthorizeView>
-    <MudText Class="eyebrow mb-2">@DateTime.Today.ToString("MMMM 'de' yyyy")</MudText>
-    <MudText Typo="Typo.h2" Class="mb-3">Olá.</MudText>
-    <MudText Class="mb-10 mud-text-secondary">Você entrou como @context.User.Identity?.Name</MudText>
-</AuthorizeView>
+<div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
+    <div>
+        <MudText Class="eyebrow mb-2">Visão geral</MudText>
+        <MudText Typo="Typo.h2">Seu mês</MudText>
+    </div>
+    <MonthNavigator Month="_month" />
+</div>
 
-<MudPaper Outlined Class="pa-6">
-    <MudText Typo="Typo.h6" Class="mb-1">Painel do mês</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary">O resumo com receitas, despesas e orçamento chega na etapa 6c.</MudText>
-</MudPaper>
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_summary is null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_summary.Categories.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Bem-vindo ao Trocado</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center">
+            Comece criando suas categorias, como Salário, Mercado e Aluguel. Depois é só lançar.
+        </MudText>
+        <MudButton Href="/categorias" Variant="Variant.Filled" Color="Color.Primary">Criar categorias</MudButton>
+    </MudPaper>
+}
+else
+{
+    @* Os três números do mês *@
+    <MudGrid Spacing="4" Class="mb-10">
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Receitas</MudText>
+                <div class="figure mud-success-text">@Money.Format(_summary.TotalIncome)</div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Despesas</MudText>
+                <div class="figure">@Money.Format(_summary.TotalExpense)</div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Saldo</MudText>
+                <div class="figure @(_summary.Balance < 0 ? "mud-error-text" : string.Empty)">@Money.Format(_summary.Balance)</div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid Spacing="6">
+        @* Orçamento: despesas, já ordenadas pela Api (quem mais gastou primeiro) *@
+        <MudItem xs="12" md="7">
+            <div class="d-flex align-baseline justify-space-between mb-3">
+                <MudText Typo="Typo.h6">Orçamento</MudText>
+                <MudLink Href="@($"/lancamentos?mes={_month.QueryValue}")" Typo="Typo.body2">Ver lançamentos</MudLink>
+            </div>
+            <MudPaper Outlined>
+                @if (Expenses.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="pa-5 mud-text-secondary">Nenhuma categoria de despesa.</MudText>
+                }
+                @for (var i = 0; i < Expenses.Count; i++)
+                {
+                    var line = Expenses[i];
+                    if (i > 0)
+                    {
+                        <MudDivider />
+                    }
+                    <div class="px-5 py-4">
+                        <div class="d-flex justify-space-between align-baseline mb-2">
+                            <MudText Style="font-weight: 600;">@line.Name</MudText>
+                            <MudText Typo="Typo.body2">
+                                @Money.Format(line.Total)
+                                @if (line.MonthlyLimit is { } limit)
+                                {
+                                    <span class="mud-text-secondary"> de @Money.Format(limit)</span>
+                                }
+                            </MudText>
+                        </div>
+                        @if (line.MonthlyLimit is { } monthlyLimit)
+                        {
+                            <MudProgressLinear Class="thin mb-2" Value="Progress.Bar(line.Total, monthlyLimit)"
+                                               Color="Progress.BudgetColor(line.Total, monthlyLimit)" />
+                            <MudText Typo="Typo.caption" Class="@(line.IsOverLimit ? "mud-error-text" : "mud-text-secondary")">
+                                @RemainingText(line)
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Sem limite mensal</MudText>
+                        }
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* Receitas do mês, por categoria *@
+        <MudItem xs="12" md="5">
+            <MudText Typo="Typo.h6" Class="mb-3">De onde veio</MudText>
+            <MudPaper Outlined>
+                @if (Incomes.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="pa-5 mud-text-secondary">Nenhuma categoria de receita.</MudText>
+                }
+                @for (var i = 0; i < Incomes.Count; i++)
+                {
+                    var line = Incomes[i];
+                    if (i > 0)
+                    {
+                        <MudDivider />
+                    }
+                    <div class="d-flex justify-space-between px-5 py-4">
+                        <MudText Style="font-weight: 600;">@line.Name</MudText>
+                        <MudText Class="mud-success-text">@Money.Format(line.Total)</MudText>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
+    private MonthPeriod _month;
+    private MonthlySummary? _summary;
+    private bool _loading = true;
+    private string? _error;
+
+    private List<CategorySummary> Expenses => _summary?.Categories.Where(c => c.Type == ETransactionType.Expense).ToList() ?? [];
+    private List<CategorySummary> Incomes => _summary?.Categories.Where(c => c.Type == ETransactionType.Income).ToList() ?? [];
+
+    // Roda na abertura e toda vez que o ?mes= muda (setas do MonthNavigator)
+    protected override async Task OnParametersSetAsync()
+    {
+        _month = MonthPeriod.Parse(Mes, DateOnly.FromDateTime(DateTime.Today));
+        _loading = true;
+
+        var result = await SummaryHandler.GetMonthlyAsync(new GetMonthlySummaryRequest { Year = _month.Year, Month = _month.Month });
+        _summary = result.IsSuccess ? result.Data : null;
+        _error = result.Message;
+        _loading = false;
+    }
+
+    private static string RemainingText(CategorySummary line) => line.RemainingLimit switch
+    {
+        < 0 => $"Passou {Money.Format(-line.RemainingLimit.Value)} do limite",
+        0 => "Limite atingido",
+        { } remaining => $"Restam {Money.Format(remaining)} · {line.LimitUsedPercent}% usado",
+        _ => string.Empty,
+    };
+}

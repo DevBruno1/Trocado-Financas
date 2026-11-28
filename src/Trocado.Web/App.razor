@@ -1,5 +1,10 @@
+@using Trocado.Web.Theme
+@implements IDisposable
+@inject ThemeState Theme
+@inject IJSRuntime JS
+
 @* Os "providers" do MudBlazor ficam aqui, uma vez só, valendo para os dois layouts *@
-<MudThemeProvider Theme="TrocadoTheme.Theme" />
+<MudThemeProvider @ref="_themeProvider" Theme="TrocadoTheme.Theme" IsDarkMode="Theme.IsDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -20,3 +25,40 @@
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    private MudThemeProvider _themeProvider = null!;
+
+    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        // A preferência do SISTEMA só dá para ler depois do primeiro render (vem do navegador, via JS)
+        await Theme.InitializeAsync(await _themeProvider.GetSystemDarkModeAsync());
+        await SyncHtmlAttributeAsync();
+
+        // E continua ouvindo: se o sistema mudar com o app aberto, acompanha (sem escolha do usuário)
+        await _themeProvider.WatchSystemDarkModeAsync(isDark =>
+        {
+            Theme.OnSystemChanged(isDark);
+            return Task.CompletedTask;
+        });
+    }
+
+    private void OnThemeChanged() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await SyncHtmlAttributeAsync();
+    });
+
+    // O script do index.html marca <html data-theme="dark"> antes do Blazor carregar (anti-flash).
+    // Depois, quem manda é o ThemeState: sem esta sincronia, o fundo da página ficaria preso
+    // no tema da abertura (escuro por trás de um app claro, ou o contrário).
+    private Task SyncHtmlAttributeAsync() => JS.InvokeVoidAsync(
+        "document.documentElement.setAttribute", "data-theme", Theme.IsDarkMode ? "dark" : "light").AsTask();
+
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+}
