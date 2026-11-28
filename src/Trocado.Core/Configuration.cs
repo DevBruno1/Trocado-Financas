@@ -10,4 +10,7 @@ public static class Configuration
     // Usados no request (DataAnnotations) E no mapeamento do banco: um lugar só para mudar.
     public const int CategoryNameMinLength = 2;
     public const int CategoryNameMaxLength = 50;
+
+    public const int TransactionDescriptionMaxLength = 150;
+    public const double MaxAmount = 999_999_999.99;
 }
