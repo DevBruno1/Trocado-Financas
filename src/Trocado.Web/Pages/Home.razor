@@ -1,7 +1,14 @@
-﻿@page "/"
+@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Início · Trocado</PageTitle>
 
-<h1>Hello, world!</h1>
+<AuthorizeView>
+    <MudText Class="eyebrow mb-2">@DateTime.Today.ToString("MMMM 'de' yyyy")</MudText>
+    <MudText Typo="Typo.h2" Class="mb-3">Olá.</MudText>
+    <MudText Class="mb-10 mud-text-secondary">Você entrou como @context.User.Identity?.Name</MudText>
+</AuthorizeView>
 
-Welcome to your new app.
+<MudPaper Outlined Class="pa-6">
+    <MudText Typo="Typo.h6" Class="mb-1">Painel do mês</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">O resumo com receitas, despesas e orçamento chega na etapa 6c.</MudText>
+</MudPaper>

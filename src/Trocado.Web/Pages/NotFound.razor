@@ -1,5 +1,10 @@
-﻿@page "/not-found"
-@layout MainLayout
+@page "/not-found"
+@attribute [AllowAnonymous]
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>Página não encontrada · Trocado</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16 d-flex flex-column align-center">
+    <MudText Typo="Typo.h4" Class="mb-2">Página não encontrada</MudText>
+    <MudText Class="mb-6">O endereço que você abriu não existe.</MudText>
+    <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary">Voltar para o início</MudButton>
+</MudContainer>

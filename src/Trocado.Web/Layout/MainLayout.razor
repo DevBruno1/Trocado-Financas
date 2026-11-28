@@ -1,16 +1,35 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
+@inherits LayoutComponentBase
+@inject JwtAuthenticationStateProvider AuthState
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="false">
+        <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                       OnClick="() => _drawerOpen = !_drawerOpen" aria-label="Abrir menu" />
+        <span class="brand ml-3" style="font-size: 1.75rem;">Trocado</span>
+        <MudSpacer />
+        <AuthorizeView>
+            <MudText Typo="Typo.body2" Class="mr-3 d-none d-sm-flex mud-text-secondary">@context.User.Identity?.Name</MudText>
+        </AuthorizeView>
+        <MudTooltip Text="Sair">
+            <MudIconButton Icon="@Icons.Material.Outlined.Logout" Color="Color.Inherit"
+                           OnClick="LogoutAsync" aria-label="Sair" />
+        </MudTooltip>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0">
         <NavMenu />
-    </div>
+    </MudDrawer>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="px-6 py-10">
             @Body
-        </article>
-    </main>
-</div>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    // Sair = apagar o token. O AuthorizeRouteView percebe e manda para o login sozinho.
+    private Task LogoutAsync() => AuthState.LogoutAsync();
+}

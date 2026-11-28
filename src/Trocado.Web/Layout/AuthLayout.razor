@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@* Telas públicas: marca em serifa, muito respiro e um cartão com borda fina, sem sombra *@
+<div class="d-flex flex-column align-center justify-center px-4" style="min-height: 100vh;">
+    <div style="width: 100%; max-width: 400px;">
+        <div class="mb-10">
+            <div class="brand mud-primary-text" style="font-size: 3.25rem;">Trocado</div>
+            <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">Suas finanças, com clareza.</MudText>
+        </div>
+
+        <MudPaper Outlined Class="pa-8" Style="border-radius: 16px;">
+            @Body
+        </MudPaper>
+
+        <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-8 d-block mud-text-secondary">
+            © @DateTime.Today.Year Trocado
+        </MudText>
+    </div>
+</div>

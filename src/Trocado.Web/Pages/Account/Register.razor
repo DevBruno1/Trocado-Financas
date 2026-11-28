@@ -1,0 +1,65 @@
+@page "/cadastro"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using Trocado.Core.Requests.Account
+@inject IAccountHandler AccountHandler
+@inject JwtAuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+
+<PageTitle>Criar conta · Trocado</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-1">Criar conta</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Leva menos de um minuto.</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+@* Senha curta, sem número ou confirmação diferente aparecem na hora, antes de ir para a Api:
+   as DataAnnotations do RegisterRequest rodam aqui no navegador também. *@
+<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+    <DataAnnotationsValidator />
+
+    <MudTextField @bind-Value="_model.Email" For="@(() => _model.Email)" Label="E-mail"
+                  InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="email" />
+    <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Senha"
+                  HelperText="Pelo menos 8 caracteres, com letra e número."
+                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="new-password" />
+    <MudTextField @bind-Value="_model.ConfirmPassword" For="@(() => _model.ConfirmPassword)" Label="Confirme a senha"
+                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-6" autocomplete="new-password" />
+
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+               FullWidth Size="Size.Large" Disabled="_busy">
+        @(_busy ? "Criando conta..." : "Criar conta")
+    </MudButton>
+</EditForm>
+
+<MudText Typo="Typo.body2" Align="Align.Center" Class="mt-6 mud-text-secondary">
+    Já tem conta? <MudLink Href="/login">Entrar</MudLink>
+</MudText>
+
+@code {
+    private readonly RegisterRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = await AccountHandler.RegisterAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            // A Api já devolve o token no cadastro: entra direto, sem pedir login
+            await AuthState.LoginAsync(result.Data!.AccessToken);
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        _error = result.Message; // ex.: "Este e-mail já está cadastrado."
+        _busy = false;
+    }
+}

@@ -1,11 +1,44 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using MudBlazor.Services;
+using Trocado.Core.Handlers;
 using Trocado.Web;
+using Trocado.Web.Auth;
+using Trocado.Web.Handlers;
+
+// O app é brasileiro: datas ("novembro de 2026") e dinheiro ("R$ 1.250,00") em pt-BR,
+// qualquer que seja o idioma do navegador de quem usa.
+var ptBr = new CultureInfo("pt-BR");
+CultureInfo.DefaultThreadCurrentCulture = ptBr;
+CultureInfo.DefaultThreadCurrentUICulture = ptBr;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+// Endereço da Api: wwwroot/appsettings.json (no deploy, o do servidor)
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
+                 ?? throw new InvalidOperationException("ApiBaseUrl não configurada em wwwroot/appsettings.json.");
+
+builder.Services.AddMudServices();
+
+// ---------- Autenticação ----------
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState(); // entrega "quem está logado" para todos os componentes
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ITokenStorage, LocalStorageTokenStorage>();
+// Singleton, e a MESMA instância nos dois nomes (ver comentário no JwtAuthenticationStateProvider)
+builder.Services.AddSingleton<JwtAuthenticationStateProvider>();
+builder.Services.AddSingleton<AuthenticationStateProvider>(sp => sp.GetRequiredService<JwtAuthenticationStateProvider>());
+
+// ---------- HttpClient da Api, com o token em toda chamada ----------
+builder.Services.AddTransient<AuthHeaderHandler>();
+builder.Services.AddHttpClient<ApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl))
+    .AddHttpMessageHandler<AuthHeaderHandler>();
+
+// ---------- Handlers: as mesmas interfaces do Core, implementadas com HTTP ----------
+builder.Services.AddScoped<IAccountHandler, AccountHandler>();
 
 await builder.Build().RunAsync();

@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Trocado.Core\Trocado.Core.csproj" />
     <ProjectReference Include="..\..\src\Trocado.Api\Trocado.Api.csproj" />
+    <ProjectReference Include="..\..\src\Trocado.Web\Trocado.Web.csproj" />
   </ItemGroup>
 
 </Project>

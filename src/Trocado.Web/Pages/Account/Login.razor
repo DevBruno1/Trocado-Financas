@@ -1,0 +1,63 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using Trocado.Core.Requests.Account
+@inject IAccountHandler AccountHandler
+@inject JwtAuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+
+<PageTitle>Entrar · Trocado</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-1">Entrar</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Bem-vindo de volta.</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+@* O MESMO LoginRequest do Core que a Api valida: as regras vêm de um lugar só *@
+<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+    <DataAnnotationsValidator />
+
+    <MudTextField @bind-Value="_model.Email" For="@(() => _model.Email)" Label="E-mail"
+                  InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="email" />
+    <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Senha"
+                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-6" autocomplete="current-password" />
+
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+               FullWidth Size="Size.Large" Disabled="_busy">
+        @(_busy ? "Entrando..." : "Entrar")
+    </MudButton>
+</EditForm>
+
+<MudText Typo="Typo.body2" Align="Align.Center" Class="mt-6 mud-text-secondary">
+    Ainda não tem conta? <MudLink Href="/cadastro">Crie uma</MudLink>
+</MudText>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private readonly LoginRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;   // evita clique duplo mandando dois logins
+        _error = null;
+
+        var result = await AccountHandler.LoginAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            await AuthState.LoginAsync(result.Data!.AccessToken);
+            Navigation.NavigateTo(Shared.ReturnUrl.Sanitize(ReturnUrl));
+            return;
+        }
+
+        // A mensagem vem da Api: "E-mail ou senha inválidos.", "Muitas tentativas..." etc.
+        _error = result.Message;
+        _busy = false;
+    }
+}
