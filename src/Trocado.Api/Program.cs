@@ -22,6 +22,7 @@ builder.Services.AddScoped<IAccountHandler, AccountHandler>();
 builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
+builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
 
 // Roda as DataAnnotations dos requests antes do endpoint; inválido → 400 sem chegar ao handler
 builder.Services.AddValidation();
@@ -44,6 +45,7 @@ app.MapAccountEndpoints();      // anônimos: cadastro e login
 app.MapCategoryEndpoints();     // os demais exigem token (RequireAuthorization no grupo)
 app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
+app.MapSummaryEndpoints();
 
 app.Run();
 
