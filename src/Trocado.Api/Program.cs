@@ -14,6 +14,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
+// Só a origem do Blazor pode chamar a Api pelo navegador (detalhes em Common/CorsSetup.cs)
+builder.Services.AddTrocadoCors(builder.Configuration);
+
 // Identity + JWT + rate limiting (detalhes em Auth/AuthSetup.cs)
 builder.Services.AddTrocadoAuth(builder.Configuration);
 
@@ -35,6 +38,9 @@ var app = builder.Build();
 
 // Primeiro middleware de propósito: só "enxerga" os erros de quem vem DEPOIS dele
 app.UseExceptionHandler();
+
+// CORS antes da autenticação: a "pergunta prévia" do navegador (OPTIONS) não leva token
+app.UseCors(CorsSetup.BlazorPolicy);
 
 // A ordem importa: primeiro descobrir QUEM é (autenticação), depois se PODE (autorização)
 app.UseAuthentication();
