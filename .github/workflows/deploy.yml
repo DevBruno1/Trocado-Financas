@@ -49,9 +49,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # O endereço da Api de produção não fica no repositório: é escrito aqui, no build
+      # O endereço da Api de produção não fica no repositório: é escrito aqui, no build.
+      # "run: |" (bloco literal) é obrigatório: numa linha só, o ": " dentro do JSON
+      # faria o YAML achar que é uma chave nova, e o GitHub rejeita o arquivo inteiro.
       - name: Configurar o endereço da Api
-        run: echo '{ "ApiBaseUrl": "${{ vars.API_BASE_URL }}" }' > src/Trocado.Web/wwwroot/appsettings.Production.json
+        run: |
+          echo '{ "ApiBaseUrl": "${{ vars.API_BASE_URL }}" }' > src/Trocado.Web/wwwroot/appsettings.Production.json
 
       - name: Publish
         run: dotnet publish src/Trocado.Web --configuration Release --output ./publish-web
