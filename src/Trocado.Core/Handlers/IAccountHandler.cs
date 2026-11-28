@@ -6,6 +6,14 @@ namespace Trocado.Core.Handlers;
 
 public interface IAccountHandler
 {
+    // Cria a conta e envia o e-mail de confirmação. NÃO devolve token: só entra quem confirmar.
     Task<Response<TokenResponse?>> RegisterAsync(RegisterRequest request);
+
     Task<Response<TokenResponse?>> LoginAsync(LoginRequest request);
+
+    // Confirma pelo link do e-mail e já devolve o token (a pessoa entra direto)
+    Task<Response<TokenResponse?>> ConfirmEmailAsync(ConfirmEmailRequest request);
+
+    // Sempre a mesma resposta, exista a conta ou não (não revela quais e-mails estão cadastrados)
+    Task<Response<object?>> ResendConfirmationAsync(ResendConfirmationRequest request);
 }

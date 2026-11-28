@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Trocado.Api.Data;
@@ -43,7 +44,13 @@ public static class AuthSetup
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 options.Lockout.AllowedForNewUsers = true;
             })
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            // Geradores de token do Identity: é daqui que sai o token do link de confirmação.
+            // Ele é assinado com Data Protection (no Azure, as chaves ficam guardadas pelo App Service).
+            .AddDefaultTokenProviders();
+
+        // O link de confirmação vale por 24 horas
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(24));
 
         // 3. Autenticação: "quem é você?" — lida com o header Authorization: Bearer <token>
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

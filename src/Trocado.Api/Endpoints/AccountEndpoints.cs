@@ -13,12 +13,12 @@ public static class AccountEndpoints
         var group = app.MapGroup("v1/account")
             .WithTags("Account")
             .AllowAnonymous()                                     // quem chama ainda não tem token
-            .RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);  // freio contra força bruta
+            .RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);  // freio contra força bruta (e contra spam de e-mail)
 
         group.MapPost("/register", RegisterAsync)
             .WithName("Account: Register")
-            .WithSummary("Cria uma conta e já devolve o token de acesso.")
-            .WithDescription("Retorna 409 se o e-mail já estiver cadastrado e 429 se houver tentativas demais.")
+            .WithSummary("Cria uma conta e envia o e-mail de confirmação.")
+            .WithDescription("Não devolve token: só entra quem confirmar o e-mail. Retorna 409 se o e-mail já estiver cadastrado.")
             .Produces<Response<TokenResponse?>>(StatusCodes.Status201Created)
             .Produces<Response<TokenResponse?>>(StatusCodes.Status400BadRequest)
             .Produces<Response<TokenResponse?>>(StatusCodes.Status409Conflict)
@@ -29,10 +29,26 @@ public static class AccountEndpoints
             .WithSummary("Confere e-mail e senha e devolve o token de acesso.")
             .WithDescription(
                 "Retorna 401 com a mesma mensagem para e-mail inexistente, senha errada e conta bloqueada " +
-                "(5 erros seguidos bloqueiam por 15 minutos). Retorna 429 se houver tentativas demais.")
+                "(5 erros seguidos bloqueiam por 15 minutos). Retorna 403 se a senha estiver certa mas o e-mail " +
+                "ainda não foi confirmado. Retorna 429 se houver tentativas demais.")
             .Produces<Response<TokenResponse?>>(StatusCodes.Status200OK)
             .Produces<Response<TokenResponse?>>(StatusCodes.Status400BadRequest)
             .Produces<Response<TokenResponse?>>(StatusCodes.Status401Unauthorized)
+            .Produces<Response<TokenResponse?>>(StatusCodes.Status403Forbidden)
+            .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/confirm-email", ConfirmEmailAsync)
+            .WithName("Account: ConfirmEmail")
+            .WithSummary("Confirma o e-mail com o link enviado no cadastro e devolve o token de acesso.")
+            .WithDescription("Retorna 400 se o link for inválido, adulterado ou tiver passado de 24 horas.")
+            .Produces<Response<TokenResponse?>>(StatusCodes.Status200OK)
+            .Produces<Response<TokenResponse?>>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/resend-confirmation", ResendConfirmationAsync)
+            .WithName("Account: ResendConfirmation")
+            .WithSummary("Envia um novo link de confirmação.")
+            .WithDescription("Responde sempre a mesma mensagem, exista a conta ou não, para não revelar quais e-mails estão cadastrados.")
+            .Produces<Response<object?>>(StatusCodes.Status200OK)
             .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
     }
 
@@ -46,6 +62,18 @@ public static class AccountEndpoints
     private static async Task<IResult> LoginAsync(IAccountHandler handler, LoginRequest request)
     {
         var result = await handler.LoginAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
+    }
+
+    private static async Task<IResult> ConfirmEmailAsync(IAccountHandler handler, ConfirmEmailRequest request)
+    {
+        var result = await handler.ConfirmEmailAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
+    }
+
+    private static async Task<IResult> ResendConfirmationAsync(IAccountHandler handler, ResendConfirmationRequest request)
+    {
+        var result = await handler.ResendConfirmationAsync(request);
         return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 }

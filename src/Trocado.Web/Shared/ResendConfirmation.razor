@@ -1,0 +1,59 @@
+@using Trocado.Core.Requests.Account
+@inject IAccountHandler AccountHandler
+
+@* "Não recebeu? Reenviar": usado depois do cadastro, no login de conta não confirmada
+   e na tela de link vencido. Depois de enviar, espera 60 s para enviar de novo. *@
+<div>
+    @if (_message is not null)
+    {
+        <MudAlert Severity="@(_success ? Severity.Success : Severity.Error)" Dense Class="mb-3">@_message</MudAlert>
+    }
+
+    @if (AskEmail)
+    {
+        <MudTextField @bind-Value="_email" Label="Seu e-mail" InputType="InputType.Email"
+                      Variant="Variant.Outlined" Immediate="true" Class="mb-3" />
+    }
+
+    <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
+               OnClick="SendAsync" Disabled="_busy || _cooldown > 0 || string.IsNullOrWhiteSpace(_email)">
+        @(_cooldown > 0 ? $"Reenviar em {_cooldown}s" : _busy ? "Enviando..." : "Reenviar e-mail de confirmação")
+    </MudButton>
+</div>
+
+@code {
+    // E-mail já conhecido (veio do cadastro ou do login); sem ele, mostra o campo
+    [Parameter] public string? Email { get; set; }
+    [Parameter] public bool AskEmail { get; set; }
+
+    private string? _email;
+    private string? _message;
+    private bool _success;
+    private bool _busy;
+    private int _cooldown;
+
+    protected override void OnParametersSet() => _email ??= Email;
+
+    private async Task SendAsync()
+    {
+        _busy = true;
+        var result = await AccountHandler.ResendConfirmationAsync(new ResendConfirmationRequest { Email = _email!.Trim() });
+        _success = result.IsSuccess;
+        _message = result.Message; // a Api responde sempre igual, exista a conta ou não
+        _busy = false;
+
+        if (_success)
+            await CooldownAsync();
+    }
+
+    // Evita cliques em sequência (o servidor também limita, com rate limiting)
+    private async Task CooldownAsync()
+    {
+        for (_cooldown = 60; _cooldown > 0; _cooldown--)
+        {
+            StateHasChanged();
+            await Task.Delay(1000);
+        }
+        StateHasChanged();
+    }
+}

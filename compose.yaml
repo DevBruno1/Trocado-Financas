@@ -1,6 +1,6 @@
 ﻿# Ambiente de desenvolvimento do Trocado.
 #
-# Só o banco (rodando a Api pelo Rider/dotnet run):  docker compose up -d postgres
+# Banco + e-mail (rodando a Api pelo Rider/dotnet run): docker compose up -d postgres mailpit
 # Banco + Api em container:                          docker compose up -d --build
 # Parar:                                             docker compose down
 # Apagar os dados e recomeçar do zero:               docker compose down -v
@@ -43,11 +43,24 @@ services:
       # A chave do JWT vem do arquivo .env (que o git ignora). Veja o .env.example.
       # Sem ela, a Api se recusa a subir (de propósito).
       Jwt__Key: "${TROCADO_JWT_KEY:-}"
+      # Dentro da rede do compose, o Mailpit se chama "mailpit"
+      Email__Smtp__Host: mailpit
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Servidor de e-mail FALSO para desenvolvimento: recebe tudo o que a Api envia e mostra
+  # numa tela, sem mandar nada para ninguém de verdade.
+  # Caixa de entrada: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: trocado-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP (onde a Api entrega os e-mails)
+      - "127.0.0.1:8025:8025"   # tela da caixa de entrada
 
 volumes:
   trocado-pgdata:

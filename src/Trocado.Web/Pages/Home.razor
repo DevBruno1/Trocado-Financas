@@ -2,6 +2,9 @@
 @using Trocado.Core.Requests.Summary
 @using Trocado.Core.Responses.Summary
 @inject ISummaryHandler SummaryHandler
+@inject ReportClient ReportClient
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
 
 <PageTitle>Início · Trocado</PageTitle>
 
@@ -10,7 +13,20 @@
         <MudText Class="eyebrow mb-2">Visão geral</MudText>
         <MudText Typo="Typo.h2">Seu mês</MudText>
     </div>
-    <MonthNavigator Month="_month" />
+    <div class="d-flex flex-wrap align-center gap-2">
+        <MonthNavigator Month="_month" />
+        @* Relatório do mês que está na tela *@
+        <MudMenu Label="@(_downloading ? "Gerando..." : "Relatório")" Variant="Variant.Outlined" Color="Color.Primary"
+                 StartIcon="@Icons.Material.Outlined.FileDownload" Disabled="_downloading"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <MudMenuItem Icon="@Icons.Material.Outlined.PictureAsPdf" OnClick="@(() => DownloadAsync("pdf"))">
+                PDF, para ler e imprimir
+            </MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Outlined.TableChart" OnClick="@(() => DownloadAsync("csv"))">
+                Planilha (CSV), para o Excel
+            </MudMenuItem>
+        </MudMenu>
+    </div>
 </div>
 
 @if (_loading)
@@ -133,7 +149,29 @@ else
     private MonthPeriod _month;
     private MonthlySummary? _summary;
     private bool _loading = true;
+    private bool _downloading;
     private string? _error;
+
+    private async Task DownloadAsync(string format)
+    {
+        _downloading = true;
+
+        var result = await ReportClient.GetMonthlyAsync(_month.Year, _month.Month, format);
+
+        if (result is { IsSuccess: true, Data: { } file })
+        {
+            // Os bytes vão para o JS como stream (não como texto base64, que ocupa 1/3 a mais)
+            using var stream = new MemoryStream(file.Content);
+            using var streamRef = new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("trocadoDownload", file.FileName, file.ContentType, streamRef);
+        }
+        else
+        {
+            Snackbar.Add(result.Message ?? "Não foi possível gerar o relatório.", Severity.Error);
+        }
+
+        _downloading = false;
+    }
 
     private List<CategorySummary> Expenses => _summary?.Categories.Where(c => c.Type == ETransactionType.Expense).ToList() ?? [];
     private List<CategorySummary> Incomes => _summary?.Categories.Where(c => c.Type == ETransactionType.Income).ToList() ?? [];

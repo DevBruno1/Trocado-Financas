@@ -16,6 +16,15 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
 }
 
+@if (_needsConfirmation is not null)
+{
+    @* 403: senha certa, mas o e-mail ainda não foi confirmado *@
+    <MudAlert Severity="Severity.Warning" Class="mb-3">@_needsConfirmation</MudAlert>
+    <div class="mb-6">
+        <ResendConfirmation Email="@_model.Email" />
+    </div>
+}
+
 @* O MESMO LoginRequest do Core que a Api valida: as regras vêm de um lugar só *@
 <EditForm Model="_model" OnValidSubmit="SubmitAsync">
     <DataAnnotationsValidator />
@@ -40,12 +49,14 @@
 
     private readonly LoginRequest _model = new();
     private string? _error;
+    private string? _needsConfirmation;
     private bool _busy;
 
     private async Task SubmitAsync()
     {
         _busy = true;   // evita clique duplo mandando dois logins
         _error = null;
+        _needsConfirmation = null;
 
         var result = await AccountHandler.LoginAsync(_model);
 
@@ -56,8 +67,12 @@
             return;
         }
 
-        // A mensagem vem da Api: "E-mail ou senha inválidos.", "Muitas tentativas..." etc.
-        _error = result.Message;
+        // 403 = conta existe, senha certa, falta confirmar: oferece o reenvio em vez de só um erro
+        if (result.StatusCode == 403)
+            _needsConfirmation = result.Message;
+        else
+            _error = result.Message; // "E-mail ou senha inválidos.", "Muitas tentativas..." etc.
+
         _busy = false;
     }
 }

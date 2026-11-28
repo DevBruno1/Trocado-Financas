@@ -1,0 +1,93 @@
+@page "/confirmar-email"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using Trocado.Core.Requests.Account
+@inject IAccountHandler AccountHandler
+@inject JwtAuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+
+@* Aberta pelo link do e-mail: /confirmar-email?userId=...&token=...
+   Confirma na Api assim que abre; dando certo, a pessoa já entra logada. *@
+<PageTitle>Confirmar e-mail · Trocado</PageTitle>
+
+@if (_state == State.Confirming)
+{
+    <div class="d-flex flex-column align-center py-6">
+        <MudProgressCircular Indeterminate Color="Color.Primary" Class="mb-4" />
+        <MudText Class="mud-text-secondary">Confirmando seu e-mail...</MudText>
+    </div>
+}
+else if (_state == State.Confirmed)
+{
+    <div class="d-flex flex-column">
+        <MudIcon Icon="@Icons.Material.Outlined.MarkEmailRead" Color="Color.Success" Style="font-size: 3rem;" Class="mb-4" />
+        <MudText Typo="Typo.h4" Class="mb-2">Tudo certo</MudText>
+        <MudText Class="mud-text-secondary mb-8">@_message</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth Style="height: 48px;"
+                   OnClick="@(() => Navigation.NavigateTo("/"))">Começar</MudButton>
+    </div>
+}
+else if (_state == State.TryAgain)
+{
+    @* Não é o link que está errado (muitas tentativas, Api fora do ar): o mesmo link ainda serve *@
+    <div class="d-flex flex-column">
+        <MudIcon Icon="@Icons.Material.Outlined.HourglassTop" Color="Color.Warning" Style="font-size: 3rem;" Class="mb-4" />
+        <MudText Typo="Typo.h4" Class="mb-2">Não deu agora</MudText>
+        <MudText Class="mud-text-secondary mb-8">@_message Seu link continua valendo.</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth Style="height: 48px;"
+                   OnClick="ConfirmAsync">Tentar de novo</MudButton>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column">
+        <MudIcon Icon="@Icons.Material.Outlined.LinkOff" Color="Color.Error" Style="font-size: 3rem;" Class="mb-4" />
+        <MudText Typo="Typo.h4" Class="mb-2">Link inválido</MudText>
+        <MudText Class="mud-text-secondary mb-6">@_message</MudText>
+
+        @* Sem saber de quem é o link, pede o e-mail para mandar um novo *@
+        <ResendConfirmation AskEmail="true" />
+
+        <MudDivider Class="my-6" />
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Já confirmou antes? <MudLink Href="/login">Entrar</MudLink>
+        </MudText>
+    </div>
+}
+
+@code {
+    // Failed = o LINK é ruim (400). TryAgain = o link é bom, mas não deu agora (429, Api fora do ar).
+    private enum State { Confirming, Confirmed, TryAgain, Failed }
+
+    [SupplyParameterFromQuery] public string? UserId { get; set; }
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+
+    private State _state = State.Confirming;
+    private string? _message;
+
+    protected override Task OnInitializedAsync() => ConfirmAsync();
+
+    private async Task ConfirmAsync()
+    {
+        _state = State.Confirming;
+
+        var result = await AccountHandler.ConfirmEmailAsync(new ConfirmEmailRequest
+        {
+            UserId = UserId ?? string.Empty,
+            Token = Token ?? string.Empty,
+        });
+
+        _message = result.Message;
+
+        if (result is { IsSuccess: true, Data: { } token })
+        {
+            await AuthState.LoginAsync(token.AccessToken); // já entra logado
+            _state = State.Confirmed;
+        }
+        else
+        {
+            // Só o 400 é "link inválido". Dizer isso num 429 faria a pessoa pedir outro link à toa.
+            _state = result.StatusCode == 400 ? State.Failed : State.TryAgain;
+        }
+    }
+}

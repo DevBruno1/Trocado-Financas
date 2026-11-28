@@ -1,10 +1,16 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 using Trocado.Api.Data;
+using Trocado.Api.Email;
 using Trocado.Core.Responses;
 using Trocado.Core.Responses.Account;
 
@@ -60,30 +66,71 @@ public class ApiFactory(string connectionString) : WebApplicationFactory<Program
         // Os testes fazem centenas de cadastros/logins do "mesmo IP": sem isto, o rate limiting
         // derrubaria a suíte. O teste do próprio rate limiting abaixa o limite de novo.
         builder.UseSetting("RateLimiting:AuthPermitLimit", "100000");
+
+        // E-mail: a configuração precisa existir (a Api valida ao subir), mas nada é enviado:
+        // o FakeEmailSender guarda as mensagens para o teste ler o link de confirmação.
+        builder.UseSetting("Email:FromAddress", "nao-responda@trocado.test");
+        builder.UseSetting("Email:FrontendBaseUrl", "http://localhost:5116");
+        builder.UseSetting("Email:Smtp:Host", "smtp.invalido.test");
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender, FakeEmailSender>());
+    }
+}
+
+// Caixa de entrada em memória: o que a Api "enviou" fica aqui para o teste conferir
+public class FakeEmailSender : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _sent = new();
+
+    public IReadOnlyList<EmailMessage> Sent => [.. _sent];
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    {
+        _sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyList<EmailMessage> To(string email)
+        => Sent.Where(m => m.To.Equals(email, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    // O link vem no texto puro do e-mail; dele saem o userId e o token, como o Blazor faria
+    public static (string UserId, string Token) ReadLink(EmailMessage message)
+    {
+        var link = Regex.Match(message.TextBody, @"https?://\S+/confirmar-email\?\S+").Value;
+        var query = QueryHelpers.ParseQuery(new Uri(link).Query);
+        return (query["userId"]!, query["token"]!);
     }
 }
 
 public static class ApiFactoryExtensions
 {
-    // Cadastra um usuário NOVO e devolve um HttpClient já logado como ele
-    // (header Authorization: Bearer <token>). Cada teste com o seu usuário = testes isolados.
+    public const string DefaultPassword = "senha-forte-1";
+
+    // Cadastra um usuário NOVO, confirma o e-mail pelo link (o fluxo real) e devolve um
+    // HttpClient já logado. Cada teste com o seu usuário = testes isolados.
     public static async Task<HttpClient> CreateAuthenticatedClientAsync(this WebApplicationFactory<Program> factory)
     {
         var client = factory.CreateClient();
-        var (token, _) = await client.RegisterAsync();
+        var (token, _) = await factory.RegisterAndConfirmAsync(client);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
 
-    public static async Task<(string Token, string Email)> RegisterAsync(this HttpClient client,
-        string? email = null, string password = "senha-forte-1")
+    public static async Task<(string Token, string Email)> RegisterAndConfirmAsync(
+        this WebApplicationFactory<Program> factory, HttpClient client,
+        string? email = null, string password = DefaultPassword)
     {
         email ??= $"user-{Guid.NewGuid():N}@teste.com";
         var response = await client.PostAsJsonAsync("/v1/account/register",
             new { email, password, confirmPassword = password });
         response.EnsureSuccessStatusCode();
 
-        var body = await response.Content.ReadFromJsonAsync<Response<TokenResponse?>>();
+        var inbox = (FakeEmailSender)factory.Services.GetRequiredService<IEmailSender>();
+        var (userId, token) = FakeEmailSender.ReadLink(inbox.To(email).Last());
+
+        var confirm = await client.PostAsJsonAsync("/v1/account/confirm-email", new { userId, token });
+        confirm.EnsureSuccessStatusCode();
+
+        var body = await confirm.Content.ReadFromJsonAsync<Response<TokenResponse?>>();
         return (body!.Data!.AccessToken, email);
     }
 }

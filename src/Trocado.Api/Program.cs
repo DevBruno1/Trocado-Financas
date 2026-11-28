@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Trocado.Api.Auth;
 using Trocado.Api.Common;
 using Trocado.Api.Data;
+using Trocado.Api.Email;
 using Trocado.Api.Endpoints;
 using Trocado.Api.Handlers;
+using Trocado.Api.Reports;
 using Trocado.Core.Handlers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +19,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Só a origem do Blazor pode chamar a Api pelo navegador (detalhes em Common/CorsSetup.cs)
 builder.Services.AddTrocadoCors(builder.Configuration);
 
+// Envio de e-mail (confirmação de cadastro) por SMTP (detalhes em Email/EmailSetup.cs)
+builder.Services.AddTrocadoEmail(builder.Configuration);
+
 // Identity + JWT + rate limiting (detalhes em Auth/AuthSetup.cs)
 builder.Services.AddTrocadoAuth(builder.Configuration);
 
@@ -26,6 +31,10 @@ builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
 builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
+builder.Services.AddScoped<MonthlyReportBuilder>();
+
+// QuestPDF: licença Community (gratuita para pessoas e empresas pequenas; confira as regras atuais)
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 // Roda as DataAnnotations dos requests antes do endpoint; inválido → 400 sem chegar ao handler
 builder.Services.AddValidation();
@@ -62,6 +71,7 @@ app.MapCategoryEndpoints();     // os demais exigem token (RequireAuthorization 
 app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
 app.MapSummaryEndpoints();
+app.MapReportEndpoints();
 app.MapTrocadoHealth();         // /health, sem token: usado pelo Azure
 
 app.Run();

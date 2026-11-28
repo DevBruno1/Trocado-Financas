@@ -49,5 +49,6 @@ builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
 builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
+builder.Services.AddScoped<ReportClient>();
 
 await builder.Build().RunAsync();

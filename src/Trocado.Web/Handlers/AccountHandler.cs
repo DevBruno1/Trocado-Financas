@@ -14,4 +14,10 @@ public class AccountHandler(ApiClient api) : IAccountHandler
 
     public Task<Response<TokenResponse?>> LoginAsync(LoginRequest request)
         => api.PostAsync<TokenResponse?>("v1/account/login", request);
+
+    public Task<Response<TokenResponse?>> ConfirmEmailAsync(ConfirmEmailRequest request)
+        => api.PostAsync<TokenResponse?>("v1/account/confirm-email", request);
+
+    public Task<Response<object?>> ResendConfirmationAsync(ResendConfirmationRequest request)
+        => api.PostAsync<object?>("v1/account/resend-confirmation", request);
 }
