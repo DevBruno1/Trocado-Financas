@@ -6,20 +6,34 @@ namespace Trocado.Web.Handlers;
 
 // Toda chamada à Api passa por aqui, e SEMPRE volta um Response<T> (nunca exceção para a tela).
 // A Api responde em 3 formatos, e este é o lugar que entende os três:
-//   1. O envelope Response<T> de sempre (sucesso, 404, 409, 401, 429, 500...)
+//   1. O envelope Response<T> / PagedResponse<T> de sempre (sucesso, 404, 409, 401, 429, 500...)
 //   2. ValidationProblem (400 do AddValidation): { "errors": { "Campo": ["mensagem"] } }
 //   3. Nada: a Api está fora do ar (HttpRequestException)
 public class ApiClient(HttpClient http)
 {
-    public const string Name = "api";
     private const string Offline = "Não foi possível conectar ao servidor. Verifique sua internet e tente de novo.";
+    private const string Unexpected = "Ocorreu um erro inesperado. Tente novamente.";
 
-    public Task<Response<T>> GetAsync<T>(string url) => SendAsync<T>(() => http.GetAsync(url));
-    public Task<Response<T>> PostAsync<T>(string url, object body) => SendAsync<T>(() => http.PostAsJsonAsync(url, body));
-    public Task<Response<T>> PutAsync<T>(string url, object body) => SendAsync<T>(() => http.PutAsJsonAsync(url, body));
-    public Task<Response<T>> DeleteAsync<T>(string url) => SendAsync<T>(() => http.DeleteAsync(url));
+    public Task<Response<T>> GetAsync<T>(string url)
+        => SendAsync(() => http.GetAsync(url), (status, message) => new Response<T>(default, status, message));
 
-    private static async Task<Response<T>> SendAsync<T>(Func<Task<HttpResponseMessage>> send)
+    public Task<Response<T>> PostAsync<T>(string url, object body)
+        => SendAsync(() => http.PostAsJsonAsync(url, body), (status, message) => new Response<T>(default, status, message));
+
+    public Task<Response<T>> PutAsync<T>(string url, object body)
+        => SendAsync(() => http.PutAsJsonAsync(url, body), (status, message) => new Response<T>(default, status, message));
+
+    public Task<Response<T>> DeleteAsync<T>(string url)
+        => SendAsync(() => http.DeleteAsync(url), (status, message) => new Response<T>(default, status, message));
+
+    // Listas paginadas: o mesmo envelope, com TotalCount/CurrentPage/PageSize a mais
+    public Task<PagedResponse<T>> GetPagedAsync<T>(string url)
+        => SendAsync(() => http.GetAsync(url),
+            (status, message) => new PagedResponse<T>(default, 0, statusCode: status, message: message));
+
+    // TEnvelope = Response<T> ou PagedResponse<T>; "error" monta o envelope quando não há um no corpo
+    private static async Task<TEnvelope> SendAsync<TEnvelope>(Func<Task<HttpResponseMessage>> send,
+        Func<int, string, TEnvelope> error) where TEnvelope : class
     {
         HttpResponseMessage response;
         try
@@ -28,18 +42,18 @@ public class ApiClient(HttpClient http)
         }
         catch (HttpRequestException)
         {
-            return new Response<T>(default, 503, Offline);
+            return error(503, Offline);
         }
 
         var status = (int)response.StatusCode;
         var json = await response.Content.ReadAsStringAsync();
 
         if (response.Content.Headers.ContentType?.MediaType == "application/problem+json")
-            return new Response<T>(default, status, ReadProblemMessage(json));
+            return error(status, ReadProblemMessage(json));
 
         try
         {
-            var envelope = JsonSerializer.Deserialize<Response<T>>(json, JsonSerializerOptions.Web);
+            var envelope = JsonSerializer.Deserialize<TEnvelope>(json, JsonSerializerOptions.Web);
             if (envelope is not null)
                 return envelope;
         }
@@ -48,7 +62,7 @@ public class ApiClient(HttpClient http)
             // corpo fora do padrão: cai na mensagem genérica abaixo
         }
 
-        return new Response<T>(default, status, "Ocorreu um erro inesperado. Tente novamente.");
+        return error(status, Unexpected);
     }
 
     // Junta as mensagens de validação numa frase só ("Informe o e-mail. A senha precisa...")

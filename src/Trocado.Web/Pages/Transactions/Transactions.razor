@@ -1,0 +1,185 @@
+@page "/lancamentos"
+@using Trocado.Core.Requests.Categories
+@using Trocado.Core.Requests.Transactions
+@inject ITransactionHandler TransactionHandler
+@inject ICategoryHandler CategoryHandler
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Lançamentos · Trocado</PageTitle>
+
+<div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-8">
+    <div>
+        <MudText Class="eyebrow mb-2">Movimentação</MudText>
+        <MudText Typo="Typo.h2">Lançamentos</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+               OnClick="() => OpenDialogAsync(null)" Disabled="_categories.Count == 0">Novo lançamento</MudButton>
+</div>
+
+@* Navegação por mês. O mês fica na URL (?mes=2026-11): F5 e link compartilhado mantêm o mês. *@
+<div class="d-flex align-center gap-2 mb-6">
+    <MudIconButton Icon="@Icons.Material.Outlined.ChevronLeft" OnClick="() => GoToMonth(_month.Previous())" aria-label="Mês anterior" />
+    <MudText Typo="Typo.h5" Style="min-width: 210px; text-align: center;">@_month.Title</MudText>
+    <MudIconButton Icon="@Icons.Material.Outlined.ChevronRight" OnClick="() => GoToMonth(_month.Next())" aria-label="Próximo mês" />
+    @if (_month != MonthPeriod.From(Today))
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => GoToMonth(MonthPeriod.From(Today))">Hoje</MudButton>
+    }
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_categories.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Antes, uma categoria</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center">Todo lançamento pertence a uma categoria, como Salário ou Mercado.</MudText>
+        <MudButton Href="/categorias" Variant="Variant.Filled" Color="Color.Primary">Criar categorias</MudButton>
+    </MudPaper>
+}
+else if (_page.Data is not { Count: > 0 })
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Nada em @_month.Label</MudText>
+        <MudText Class="mud-text-secondary mb-6">Nenhum lançamento neste mês.</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => OpenDialogAsync(null)">Lançar o primeiro</MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudPaper Outlined>
+        @* Breakpoint: abaixo de "sm", cada linha vira um cartão (DataLabel vira o rótulo) *@
+        <MudTable Items="_page.Data" Hover Breakpoint="Breakpoint.Sm" Elevation="0" Dense="false">
+            <HeaderContent>
+                <MudTh Style="width: 120px;">Data</MudTh>
+                <MudTh>Descrição</MudTh>
+                <MudTh>Categoria</MudTh>
+                <MudTh Style="text-align: right;">Valor</MudTh>
+                <MudTh Style="width: 96px;"></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Data" Class="mud-text-secondary">@context.Date.ToString("dd/MM")</MudTd>
+                <MudTd DataLabel="Descrição">@(string.IsNullOrWhiteSpace(context.Description) ? "—" : context.Description)</MudTd>
+                <MudTd DataLabel="Categoria">@context.Category?.Name</MudTd>
+                <MudTd DataLabel="Valor" Style="text-align: right; font-weight: 600;"
+                       Class="@(IsIncome(context) ? "mud-success-text" : string.Empty)">
+                    @Money.Signed(context.Amount, IsIncome(context))
+                </MudTd>
+                <MudTd Style="text-align: right; white-space: nowrap;">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                   OnClick="() => OpenDialogAsync(context)" aria-label="Editar lançamento" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small"
+                                   OnClick="() => DeleteAsync(context)" aria-label="Excluir lançamento" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+
+    <div class="d-flex flex-wrap align-center justify-space-between gap-4 mt-4">
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @_page.TotalCount @(_page.TotalCount == 1 ? "lançamento" : "lançamentos") no mês
+        </MudText>
+        @if (_page.TotalPages > 1)
+        {
+            <MudPagination Count="_page.TotalPages" Selected="_page.CurrentPage" SelectedChanged="GoToPageAsync"
+                           Color="Color.Primary" Size="Size.Small" />
+        }
+    </div>
+}
+
+@code {
+    private const int PageSize = 20;
+
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today); // relógio do usuário
+    private MonthPeriod _month;
+    private List<Category> _categories = [];
+    private PagedResponse<List<Transaction>> _page = new([], 0);
+    private bool _loading = true;
+    private string? _error;
+
+    // Roda na primeira abertura E toda vez que o ?mes= da URL muda
+    protected override async Task OnParametersSetAsync()
+    {
+        _month = MonthPeriod.Parse(Mes, Today);
+        _loading = true;
+
+        if (_categories.Count == 0)
+        {
+            var categories = await CategoryHandler.GetAllAsync(new GetAllCategoriesRequest());
+            _categories = categories.Data ?? [];
+        }
+
+        await LoadPageAsync(1);
+    }
+
+    private static bool IsIncome(Transaction transaction) => transaction.Category?.Type == ETransactionType.Income;
+
+    private async Task LoadPageAsync(int pageNumber)
+    {
+        _page = await TransactionHandler.GetByPeriodAsync(new GetTransactionsByPeriodRequest
+        {
+            StartDate = _month.FirstDay, EndDate = _month.LastDay, PageNumber = pageNumber, PageSize = PageSize,
+        });
+        _error = _page.IsSuccess ? null : _page.Message;
+        _loading = false;
+    }
+
+    private Task GoToPageAsync(int pageNumber) => LoadPageAsync(pageNumber);
+
+    private void GoToMonth(MonthPeriod month)
+        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("mes", month.QueryValue));
+
+    private async Task OpenDialogAsync(Transaction? transaction)
+    {
+        // Novo lançamento no mês atual usa hoje; em outro mês, o dia 1 daquele mês
+        var defaultDate = _month == MonthPeriod.From(Today) ? Today : _month.FirstDay;
+
+        var parameters = new DialogParameters<TransactionDialog>
+        {
+            { x => x.Transaction, transaction },
+            { x => x.Categories, _categories },
+            { x => x.DefaultDate, defaultDate },
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+
+        var dialog = await DialogService.ShowAsync<TransactionDialog>(null, parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add(result.Data as string ?? "Lançamento salvo.", Severity.Success);
+            await LoadPageAsync(_page.CurrentPage);
+        }
+    }
+
+    private async Task DeleteAsync(Transaction transaction)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Excluir lançamento",
+            $"Excluir {Money.Format(transaction.Amount)} de {transaction.Date:dd/MM}? Isso não pode ser desfeito.",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await TransactionHandler.DeleteAsync(new DeleteTransactionRequest { Id = transaction.Id });
+        Snackbar.Add(result.Message ?? "Não foi possível excluir.", result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+        {
+            // Apagou o último item da página? Volta uma página em vez de mostrar uma página vazia
+            var page = _page.Data!.Count == 1 && _page.CurrentPage > 1 ? _page.CurrentPage - 1 : _page.CurrentPage;
+            await LoadPageAsync(page);
+        }
+    }
+}

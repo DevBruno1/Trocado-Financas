@@ -1,0 +1,135 @@
+@page "/categorias"
+@using Trocado.Core.Requests.Categories
+@inject ICategoryHandler CategoryHandler
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Categorias · Trocado</PageTitle>
+
+<div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
+    <div>
+        <MudText Class="eyebrow mb-2">Organização</MudText>
+        <MudText Typo="Typo.h2">Categorias</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+               OnClick="() => OpenDialogAsync(null)">Nova categoria</MudButton>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_categories.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Comece pelas categorias</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center">
+            Elas organizam seus lançamentos: Salário, Mercado, Aluguel...
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => OpenDialogAsync(null)">Criar a primeira</MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudGrid Spacing="6">
+        @foreach (var group in Groups)
+        {
+            var items = _categories.Where(c => c.Type == group.Type).ToList();
+            <MudItem xs="12" md="6">
+                <div class="d-flex align-baseline justify-space-between mb-3">
+                    <MudText Typo="Typo.h6">@group.Title</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@items.Count</MudText>
+                </div>
+                <MudPaper Outlined>
+                    @if (items.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="pa-5 mud-text-secondary">Nenhuma categoria ainda.</MudText>
+                    }
+                    @for (var i = 0; i < items.Count; i++)
+                    {
+                        var category = items[i];
+                        if (i > 0)
+                        {
+                            <MudDivider />
+                        }
+                        <div class="d-flex align-center px-5 py-3">
+                            <div class="flex-grow-1">
+                                <MudText Typo="Typo.body1" Style="font-weight: 600;">@category.Name</MudText>
+                                @if (group.Type == ETransactionType.Expense)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@LimitText(category)</MudText>
+                                }
+                            </div>
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                           OnClick="() => OpenDialogAsync(category)" aria-label="@("Editar " + category.Name)" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small"
+                                           OnClick="() => DeleteAsync(category)" aria-label="@("Excluir " + category.Name)" />
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private record Group(string Title, ETransactionType Type);
+
+    private static readonly Group[] Groups =
+        [new("Despesas", ETransactionType.Expense), new("Receitas", ETransactionType.Income)];
+
+    private List<Category> _categories = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static string LimitText(Category category)
+        => category.MonthlyLimit is { } limit ? $"Limite de {Money.Format(limit)} por mês" : "Sem limite mensal";
+
+    private async Task LoadAsync()
+    {
+        var result = await CategoryHandler.GetAllAsync(new GetAllCategoriesRequest());
+        _categories = result.Data ?? [];
+        _error = result.IsSuccess ? null : result.Message;
+        _loading = false;
+    }
+
+    private async Task OpenDialogAsync(Category? category)
+    {
+        var parameters = new DialogParameters<CategoryDialog> { { x => x.Category, category } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+
+        var dialog = await DialogService.ShowAsync<CategoryDialog>(null, parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            Snackbar.Add(result.Data as string ?? "Categoria salva.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(Category category)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Excluir categoria",
+            $"Excluir \"{category.Name}\"? Isso não pode ser desfeito.",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await CategoryHandler.DeleteAsync(new DeleteCategoryRequest { Id = category.Id });
+
+        // 409 quando há lançamentos: a mensagem da Api já explica o motivo
+        Snackbar.Add(result.Message ?? "Não foi possível excluir.", result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+            await LoadAsync();
+    }
+}

@@ -40,5 +40,7 @@ builder.Services.AddHttpClient<ApiClient>(client => client.BaseAddress = new Uri
 
 // ---------- Handlers: as mesmas interfaces do Core, implementadas com HTTP ----------
 builder.Services.AddScoped<IAccountHandler, AccountHandler>();
+builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
+builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 
 await builder.Build().RunAsync();

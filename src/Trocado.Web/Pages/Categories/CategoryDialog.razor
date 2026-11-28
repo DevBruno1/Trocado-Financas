@@ -1,0 +1,98 @@
+@using Trocado.Core.Requests.Categories
+@inject ICategoryHandler CategoryHandler
+
+@* Um diálogo só para criar e editar. O formulário usa o CreateCategoryRequest do Core, então
+   as mensagens de validação são as mesmas da Api; na edição, ele vira um UpdateCategoryRequest. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(IsEdit ? "Editar categoria" : "Nova categoria")</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <EditForm id="category-form" Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Nome"
+                          Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            @* O tipo não muda depois de criado: mudaria o sentido de todos os lançamentos já feitos *@
+            <MudRadioGroup T="ETransactionType" @bind-Value="_model.Type" Disabled="IsEdit">
+                <MudRadio Value="ETransactionType.Expense" Color="Color.Primary">Despesa</MudRadio>
+                <MudRadio Value="ETransactionType.Income" Color="Color.Primary">Receita</MudRadio>
+            </MudRadioGroup>
+            @if (IsEdit)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1 mb-2">O tipo não pode ser alterado depois de criado.</MudText>
+            }
+
+            @* Limite só existe para despesa (é a mesma regra que a Api aplica) *@
+            @if (_model.Type == ETransactionType.Expense)
+            {
+                <MudNumericField T="decimal?" @bind-Value="_model.MonthlyLimit" For="@(() => _model.MonthlyLimit)"
+                                 Label="Limite mensal (opcional)" Adornment="Adornment.Start" AdornmentText="R$"
+                                 Format="N2" HideSpinButtons Variant="Variant.Outlined" Immediate="true"
+                                 HelperText="Deixe em branco para não ter limite." Class="mt-4" />
+            }
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="category-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Salvando..." : "Salvar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // null = criar; preenchida = editar
+    [Parameter] public Category? Category { get; set; }
+
+    private bool IsEdit => Category is not null;
+    private CreateCategoryRequest _model = new() { Type = ETransactionType.Expense };
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (Category is not null)
+            _model = new CreateCategoryRequest
+            {
+                Name = Category.Name, Type = Category.Type, MonthlyLimit = Category.MonthlyLimit,
+            };
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        // Receita não tem limite: limpa o que tiver sido digitado antes de trocar o tipo
+        if (_model.Type == ETransactionType.Income)
+            _model.MonthlyLimit = null;
+
+        var result = IsEdit
+            ? await CategoryHandler.UpdateAsync(new UpdateCategoryRequest
+            {
+                Id = Category!.Id, Name = _model.Name, MonthlyLimit = _model.MonthlyLimit,
+            })
+            : await CategoryHandler.CreateAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            MudDialog.Close(DialogResult.Ok(result.Message));
+            return;
+        }
+
+        _error = result.Message; // ex.: "Você já tem uma categoria com esse nome."
+        _busy = false;
+    }
+}
