@@ -20,6 +20,8 @@ public class PostgresFixture : IAsyncLifetime
     // A Api inteira rodando em memória, apontando para este Postgres (testes de endpoint)
     public ApiFactory Api { get; private set; } = null!;
 
+    public string ConnectionString => _container.GetConnectionString();
+
     public async Task InitializeAsync()
     {
         await _container.StartAsync();

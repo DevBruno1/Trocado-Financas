@@ -30,13 +30,23 @@ builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
 // Roda as DataAnnotations dos requests antes do endpoint; inválido → 400 sem chegar ao handler
 builder.Services.AddValidation();
 
+// Health check, proxy reverso (detalhes em Common/ProductionSetup.cs)
+builder.Services.AddTrocadoProduction(builder.Configuration);
+
 // Erro inesperado → GlobalExceptionHandler (log + 500 padronizado)
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-// Primeiro middleware de propósito: só "enxerga" os erros de quem vem DEPOIS dele
+// Em produção, aplica as migrations pendentes antes de aceitar requisições
+await app.ApplyMigrationsIfEnabledAsync();
+
+// IP e esquema reais atrás do proxy + HTTPS obrigatório fora do dev
+app.UseTrocadoProduction();
+
+// Logo no começo de propósito: só "enxerga" os erros de quem vem DEPOIS dele
+// (só os headers do proxy vêm antes, para até o log de erro ter o IP real)
 app.UseExceptionHandler();
 
 // CORS antes da autenticação: a "pergunta prévia" do navegador (OPTIONS) não leva token
@@ -52,6 +62,7 @@ app.MapCategoryEndpoints();     // os demais exigem token (RequireAuthorization 
 app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
 app.MapSummaryEndpoints();
+app.MapTrocadoHealth();         // /health, sem token: usado pelo Azure
 
 app.Run();
 
