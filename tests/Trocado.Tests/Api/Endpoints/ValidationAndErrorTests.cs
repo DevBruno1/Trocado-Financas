@@ -63,6 +63,18 @@ public class ValidationAndErrorTests(PostgresFixture db)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Post_MalformedJson_Returns400_NotA500()
+    {
+        // O ASP.NET não consegue nem ler o corpo: erro de quem chamou, não do servidor
+        var content = new StringContent("{ \"name\": ", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await db.Api.CreateClient().PostAsync(Url, content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Requisição inválida. Confira os dados enviados.", await response.Content.ReadAsStringAsync());
+    }
+
     // ---------- GlobalExceptionHandler: erro inesperado ----------
 
     [Fact]

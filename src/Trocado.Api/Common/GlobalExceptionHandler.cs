@@ -13,6 +13,21 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // 0. Erro de QUEM CHAMOU, não do servidor: o ASP.NET não conseguiu ler o request
+        //    (JSON quebrado, data em formato errado, parâmetro obrigatório faltando na URL).
+        //    Vira 400, e só um aviso no log: não é bug nosso.
+        if (exception is BadHttpRequestException badRequest)
+        {
+            logger.LogWarning("Requisição inválida em {Method} {Path}: {Reason}",
+                httpContext.Request.Method, httpContext.Request.Path, badRequest.Message);
+
+            httpContext.Response.StatusCode = badRequest.StatusCode;
+            await httpContext.Response.WriteAsJsonAsync(
+                new Response<object>(null, badRequest.StatusCode, "Requisição inválida. Confira os dados enviados."),
+                cancellationToken);
+            return true;
+        }
+
         // 1. O erro de verdade vai para o LOG (só o desenvolvedor vê): tipo, mensagem e stack trace
         logger.LogError(exception, "Erro inesperado em {Method} {Path}",
             httpContext.Request.Method, httpContext.Request.Path);
