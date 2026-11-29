@@ -67,6 +67,36 @@ public static class AccountEndpoints
             .Produces<Response<object?>>(StatusCodes.Status200OK)
             .Produces<Response<object?>>(StatusCodes.Status400BadRequest)
             .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        // Sem token de acesso de propósito (o grupo é AllowAnonymous): quem renova está justamente
+        // com o access token vencido. O refresh token, no corpo, é a credencial.
+        group.MapPost("/refresh", RefreshAsync)
+            .WithName("Account: Refresh")
+            .WithSummary("Troca o refresh token por um par novo (access token + refresh token).")
+            .WithDescription(
+                "O refresh token usado deixa de valer. Retorna 401 se ele for inválido, vencido ou revogado; " +
+                "se um token já trocado for reapresentado, a sessão inteira é revogada (sinal de cópia).")
+            .Produces<Response<TokenResponse?>>(StatusCodes.Status200OK)
+            .Produces<Response<TokenResponse?>>(StatusCodes.Status401Unauthorized)
+            .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/logout", LogoutAsync)
+            .WithName("Account: Logout")
+            .WithSummary("Revoga a sessão do refresh token informado.")
+            .WithDescription("Responde 200 sempre, mesmo para token desconhecido ou já revogado. Outros aparelhos continuam logados.")
+            .Produces<Response<object?>>(StatusCodes.Status200OK);
+    }
+
+    private static async Task<IResult> RefreshAsync(IAccountHandler handler, RefreshTokenRequest request)
+    {
+        var result = await handler.RefreshAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
+    }
+
+    private static async Task<IResult> LogoutAsync(IAccountHandler handler, RefreshTokenRequest request)
+    {
+        var result = await handler.LogoutAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
     private static async Task<IResult> ForgotPasswordAsync(IAccountHandler handler, ForgotPasswordRequest request)

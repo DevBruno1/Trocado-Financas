@@ -18,6 +18,13 @@ public class JwtOptions
     [Required]
     public string Audience { get; set; } = string.Empty; // para quem ele foi emitido (o Blazor)
 
+    // Curto de propósito: o access token não pode ser "cancelado" (a Api não guarda nada dele).
+    // Quanto menor, menos tempo dura um token roubado ou a sessão de quem já trocou a senha.
     [Range(1, 1440)]
-    public int ExpirationMinutes { get; set; } = 60;
+    public int ExpirationMinutes { get; set; } = 15;
+
+    // O refresh token renova o access token sem pedir a senha. Cada uso gera um novo (com novo prazo),
+    // então quem usa o app pelo menos a cada 14 dias não precisa entrar de novo.
+    [Range(1, 90)]
+    public int RefreshTokenDays { get; set; } = 14;
 }

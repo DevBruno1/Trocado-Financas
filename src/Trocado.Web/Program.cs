@@ -34,6 +34,10 @@ builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState(); // entrega "quem está logado" para todos os componentes
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITokenStorage, LocalStorageTokenStorage>();
+// Singleton: guarda a renovação em andamento, para todas as chamadas esperarem a mesma
+builder.Services.AddSingleton<TokenRefresher>();
+// HttpClient só para renovar e sair, SEM o AuthHeaderHandler (ver TokenRefresher)
+builder.Services.AddHttpClient(TokenRefresher.ClientName, client => client.BaseAddress = new Uri(apiBaseUrl));
 // Singleton, e a MESMA instância nos dois nomes (ver comentário no JwtAuthenticationStateProvider)
 builder.Services.AddSingleton<JwtAuthenticationStateProvider>();
 builder.Services.AddSingleton<AuthenticationStateProvider>(sp => sp.GetRequiredService<JwtAuthenticationStateProvider>());

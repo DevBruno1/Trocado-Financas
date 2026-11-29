@@ -26,4 +26,10 @@ public class AccountHandler(ApiClient api) : IAccountHandler
 
     public Task<Response<object?>> ResetPasswordAsync(ResetPasswordRequest request)
         => api.PostAsync<object?>("v1/account/reset-password", request);
+
+    public Task<Response<TokenResponse?>> RefreshAsync(RefreshTokenRequest request)
+        => api.PostAsync<TokenResponse?>("v1/account/refresh", request);
+
+    public Task<Response<object?>> LogoutAsync(RefreshTokenRequest request)
+        => api.PostAsync<object?>("v1/account/logout", request);
 }

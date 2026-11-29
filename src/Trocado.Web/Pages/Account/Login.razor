@@ -65,7 +65,7 @@
 
         if (result.IsSuccess)
         {
-            await AuthState.LoginAsync(result.Data!.AccessToken);
+            await AuthState.LoginAsync(result.Data!);
             Navigation.NavigateTo(Shared.ReturnUrl.Sanitize(ReturnUrl));
             return;
         }

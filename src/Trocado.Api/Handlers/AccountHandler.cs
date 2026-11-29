@@ -17,6 +17,7 @@ namespace Trocado.Api.Handlers;
 public class AccountHandler(
     UserManager<User> userManager,
     TokenService tokenService,
+    RefreshTokenService refreshTokens,
     IEmailSender emailSender,
     IOptions<EmailOptions> emailOptions,
     ILogger<AccountHandler> logger) : IAccountHandler
@@ -28,6 +29,7 @@ public class AccountHandler(
     private const string ResendMessage = "Se houver uma conta aguardando confirmação com esse e-mail, enviamos um novo link.";
     private const string ForgotMessage = "Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha. Ele vale por 1 hora.";
     private const string InvalidResetLink = "Este link de redefinição é inválido, já foi usado ou expirou. Peça um novo.";
+    private const string SessionExpired = "Sua sessão expirou. Entre de novo.";
 
     public async Task<Response<TokenResponse?>> RegisterAsync(RegisterRequest request)
     {
@@ -87,7 +89,7 @@ public class AccountHandler(
             return new Response<TokenResponse?>(null, StatusCodes.Status403Forbidden,
                 "Confirme seu e-mail para entrar. Procure o link na sua caixa de entrada (e no spam).");
 
-        return new Response<TokenResponse?>(tokenService.CreateToken(user), StatusCodes.Status200OK,
+        return new Response<TokenResponse?>(await CreateSessionAsync(user), StatusCodes.Status200OK,
             "Login realizado com sucesso.");
     }
 
@@ -103,7 +105,7 @@ public class AccountHandler(
 
         // Clicou duas vezes no link: já está confirmado, então só entra
         if (await userManager.IsEmailConfirmedAsync(user))
-            return new Response<TokenResponse?>(tokenService.CreateToken(user), StatusCodes.Status200OK,
+            return new Response<TokenResponse?>(await CreateSessionAsync(user), StatusCodes.Status200OK,
                 "Seu e-mail já estava confirmado.");
 
         string token;
@@ -121,7 +123,7 @@ public class AccountHandler(
         if (!result.Succeeded)
             return InvalidConfirmation();
 
-        return new Response<TokenResponse?>(tokenService.CreateToken(user), StatusCodes.Status200OK,
+        return new Response<TokenResponse?>(await CreateSessionAsync(user), StatusCodes.Status200OK,
             "E-mail confirmado. Bem-vindo ao Trocado!");
     }
 
@@ -194,7 +196,43 @@ public class AccountHandler(
         if (!await userManager.IsEmailConfirmedAsync(user))
             await userManager.ConfirmEmailAsync(user, await userManager.GenerateEmailConfirmationTokenAsync(user));
 
+        // Quem trocou a senha porque alguém descobriu a antiga quer o intruso FORA: todas as sessões
+        // caem. (O access token já emitido ainda vale até vencer, no máximo 15 minutos.)
+        await refreshTokens.RevokeAllAsync(user.Id, RefreshTokenService.Reasons.PasswordReset);
+
         return new Response<object?>(null, StatusCodes.Status200OK, "Senha alterada. Entre com a nova senha.");
+    }
+
+    public async Task<Response<TokenResponse?>> RefreshAsync(RefreshTokenRequest request)
+    {
+        var rotated = await refreshTokens.RotateAsync(request.RefreshToken);
+        if (rotated is not { } session)
+            return new Response<TokenResponse?>(null, StatusCodes.Status401Unauthorized, SessionExpired);
+
+        var user = await userManager.FindByIdAsync(session.UserId.ToString());
+        if (user is null)
+            return new Response<TokenResponse?>(null, StatusCodes.Status401Unauthorized, SessionExpired);
+
+        var tokens = tokenService.CreateToken(user);
+        tokens.RefreshToken = session.Token;
+        tokens.RefreshTokenExpiresAt = session.ExpiresAt;
+
+        return new Response<TokenResponse?>(tokens, StatusCodes.Status200OK);
+    }
+
+    public async Task<Response<object?>> LogoutAsync(RefreshTokenRequest request)
+    {
+        // Token desconhecido ou já revogado: nada a fazer, e a resposta é a mesma
+        await refreshTokens.RevokeSessionAsync(request.RefreshToken);
+        return new Response<object?>(null, StatusCodes.Status200OK, "Você saiu da sua conta.");
+    }
+
+    // Login novo = sessão nova: o access token (15 min) + um refresh token de uma família nova
+    private async Task<TokenResponse> CreateSessionAsync(User user)
+    {
+        var tokens = tokenService.CreateToken(user);
+        (tokens.RefreshToken, tokens.RefreshTokenExpiresAt) = await refreshTokens.IssueAsync(user.Id);
+        return tokens;
     }
 
     private async Task<bool> TrySendConfirmationAsync(User user)

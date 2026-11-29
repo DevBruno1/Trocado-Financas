@@ -25,6 +25,7 @@ public static class AuthSetup
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TokenService>();
+        services.AddScoped<RefreshTokenService>(); // usa o AppDbContext, que é scoped
 
         // 2. Identity "core": só UserManager + tabelas de usuário. Sem cookies e sem as telas
         //    prontas do Identity (o AddIdentity completo traria cookie de login, que não usamos).

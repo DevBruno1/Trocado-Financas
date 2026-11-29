@@ -21,5 +21,12 @@ public interface IAccountHandler
     Task<Response<object?>> ForgotPasswordAsync(ForgotPasswordRequest request);
 
     // Troca a senha pelo link do e-mail. Não devolve token: a pessoa entra com a senha nova.
+    // Derruba todas as sessões (refresh tokens) da conta.
     Task<Response<object?>> ResetPasswordAsync(ResetPasswordRequest request);
+
+    // Troca o refresh token por um par novo (access + refresh). 401 = a sessão acabou: entrar de novo.
+    Task<Response<TokenResponse?>> RefreshAsync(RefreshTokenRequest request);
+
+    // Sair: revoga a sessão deste refresh token na Api. Sempre 200 (sair nunca "falha" para a tela).
+    Task<Response<object?>> LogoutAsync(RefreshTokenRequest request);
 }

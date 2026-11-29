@@ -18,6 +18,7 @@
 - **Relatório mensal** para baixar em **PDF** ou **CSV** (abre direto no Excel em português)
 - **Conta com confirmação de e-mail**: só entra quem confirmou
 - **Esqueci minha senha**: link por e-mail que vale 1 hora e funciona uma vez só
+- **Sessão que se renova sozinha**: access token de 15 minutos + refresh token com rotação e detecção de reuso; sair ou trocar a senha encerra as sessões na Api
 - **Tema claro e escuro**, seguindo o sistema ou a escolha do usuário
 - Layout que funciona no celular
 
@@ -31,7 +32,7 @@
 |---|---|
 | Api | .NET 10, ASP.NET Core **Minimal API** |
 | Dados | Entity Framework Core + **PostgreSQL** (Npgsql, nomes em snake_case) |
-| Autenticação | **ASP.NET Identity** + **JWT**, rate limiting no login, bloqueio após 5 tentativas |
+| Autenticação | **ASP.NET Identity** + **JWT** com **refresh token** (rotação), rate limiting no login, bloqueio após 5 tentativas |
 | Front-end | **Blazor WebAssembly** + MudBlazor |
 | Relatórios e e-mail | QuestPDF, MailKit (SMTP) |
 | Testes | xUnit + **Testcontainers** (Postgres de verdade em Docker) + WebApplicationFactory |
@@ -91,7 +92,7 @@ Os e-mails (confirmação e nova senha) não saem da sua máquina: aparecem em *
 dotnet test
 ```
 
-São **462 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **482 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 
@@ -105,4 +106,4 @@ O passo a passo completo, do zero e de graça, está em [docs/deploy.md](docs/de
 - Contas recorrentes com lembrete por e-mail
 - Importação de extrato bancário (CSV/OFX)
 - Receita prevista por categoria
-- Refresh token (sessão que se renova sem pedir a senha de novo)
+- Tela "Seus aparelhos", para encerrar a sessão de um aparelho específico

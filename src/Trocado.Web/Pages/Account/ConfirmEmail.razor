@@ -81,7 +81,7 @@ else
 
         if (result is { IsSuccess: true, Data: { } token })
         {
-            await AuthState.LoginAsync(token.AccessToken); // já entra logado
+            await AuthState.LoginAsync(token); // já entra logado
             _state = State.Confirmed;
         }
         else
