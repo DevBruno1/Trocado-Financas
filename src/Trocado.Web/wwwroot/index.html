@@ -12,7 +12,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#1F3D36" />
+    <meta name="description" content="Trocado: controle de receitas, despesas, orçamento por categoria e metas." />
     <script>
         // Roda ANTES do Blazor carregar (que leva 1-2 s): sem isto, quem usa tema escuro vê a tela
         // piscar branca na abertura. Mesma regra do ThemeState: a escolha salva vence o sistema.
@@ -27,11 +32,18 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <!-- Abertura: aparece na hora (HTML + CSS puro) e o Blazor a substitui quando termina de carregar -->
+        <div class="splash" role="status" aria-label="Carregando o Trocado">
+            <svg class="splash-logo" viewBox="0 0 64 64" aria-hidden="true">
+                <rect width="64" height="64" rx="15" fill="#1F3D36" />
+                <path d="M27 14v25c0 6 3 9 9 9h3" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round" />
+                <path d="M18 25h18" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round" />
+                <circle class="splash-coin" cx="46" cy="22" r="6.5" fill="#B08D57" />
+            </svg>
+            <div class="splash-name">Trocado</div>
+            <div class="splash-bar"><div></div></div>
+            <div class="splash-text"></div>
+        </div>
     </div>
 
     <div id="blazor-error-ui">

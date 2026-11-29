@@ -1,0 +1,12 @@
+@* Símbolo do Trocado: o "t" com a moeda de latão (o troco). Mesmo desenho do favicon e da abertura.
+   SVG inline: fica nítido em qualquer tamanho e não faz requisição extra. *@
+<svg viewBox="0 0 64 64" width="@Size" height="@Size" aria-hidden="true" style="flex-shrink: 0; display: block;">
+    <rect width="64" height="64" rx="15" fill="#1F3D36" />
+    <path d="M27 14v25c0 6 3 9 9 9h3" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round" />
+    <path d="M18 25h18" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round" />
+    <circle cx="46" cy="22" r="6.5" fill="#B08D57" />
+</svg>
+
+@code {
+    [Parameter] public int Size { get; set; } = 32;
+}

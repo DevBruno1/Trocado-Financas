@@ -34,39 +34,90 @@ h1:focus {
         content: "An error has occurred."
     }
 
-.loading-progress {
-    position: absolute;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+/* ---------- Abertura: logo com a moeda (o "troco") caindo enquanto o Blazor baixa ---------- */
+.splash {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    font-family: "Manrope", system-ui, sans-serif;
+    color: #1C1B19;
+    animation: splash-in .4s ease-out both;
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: rgba(127, 127, 127, .2);
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
-    }
-
-        .loading-progress circle:last-child {
-            stroke: #1F3D36;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+.splash-logo {
+    width: 72px;
+    height: 72px;
+    overflow: visible; /* a moeda começa acima do quadrado */
 }
 
-    .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+/* A moeda cai, quica e some de novo: um ciclo a cada 1,8 s */
+.splash-coin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: coin-drop 1.8s cubic-bezier(.3, 0, .3, 1) infinite;
+}
+
+.splash-name {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 2rem;
+    line-height: 1;
+    letter-spacing: -.01em;
+}
+
+/* Progresso real do download: o Blazor atualiza --blazor-load-percentage no <html> */
+.splash-bar {
+    width: 140px;
+    height: 3px;
+    border-radius: 3px;
+    background: rgba(127, 127, 127, .2);
+    overflow: hidden;
+}
+
+    .splash-bar > div {
+        height: 100%;
+        width: var(--blazor-load-percentage, 0%);
+        background: #B08D57;
+        border-radius: 3px;
+        transition: width .15s ease-out;
     }
+
+.splash-text {
+    font-size: .75rem;
+    color: #6B6862;
+    font-variant-numeric: tabular-nums;
+}
+
+    .splash-text:after {
+        content: var(--blazor-load-percentage-text, "Carregando");
+    }
+
+html[data-theme="dark"] .splash { color: #ECEAE4; }
+html[data-theme="dark"] .splash-text { color: #A19D94; }
+html[data-theme="dark"] .splash-bar > div { background: #CDAE7A; }
+
+@keyframes coin-drop {
+    0%   { transform: translateY(-22px); opacity: 0; }
+    30%  { transform: translateY(0); opacity: 1; }
+    40%  { transform: translateY(-5px); }
+    50%  { transform: translateY(0); }
+    85%  { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(0); opacity: 0; }
+}
+
+@keyframes splash-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* Quem pediu menos movimento no sistema vê a logo parada */
+@media (prefers-reduced-motion: reduce) {
+    .splash, .splash-coin { animation: none; }
+}
 
 
 /* ---------- Acabamento do tema (o que o MudTheme não alcança) ---------- */

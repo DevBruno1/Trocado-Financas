@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Trocado">
+  <rect width="64" height="64" rx="15" fill="#1F3D36"/>
+  <path d="M27 14v25c0 6 3 9 9 9h3" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round"/>
+  <path d="M18 25h18" fill="none" stroke="#F7F6F2" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="46" cy="22" r="6.5" fill="#B08D57"/>
+</svg>
