@@ -86,4 +86,43 @@ public class SummaryEndpointsTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(0m, body!.Data!.TotalExpense);
         Assert.Empty(body.Data.Categories);
     }
+
+    // ---------- GET /v1/summary/history ----------
+
+    [Fact]
+    public async Task History_ReturnsSixMonthsByDefault_WithBalanceInJson()
+    {
+        var salary = await CreateCategoryAsync(_client, ETransactionType.Income);
+        var market = await CreateCategoryAsync(_client, ETransactionType.Expense);
+        await CreateTransactionAsync(_client, salary.Id, "2026-11-05", 5000m);
+        await CreateTransactionAsync(_client, market.Id, "2026-11-10", 850m);
+
+        var response = await _client.GetAsync("/v1/summary/history?year=2026&month=11");
+        var json = await response.Content.ReadAsStringAsync();
+        var body = (await response.Content.ReadFromJsonAsync<Response<List<MonthTotals>>>())!;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(6, body.Data!.Count);
+        Assert.Equal((2026, 6), (body.Data[0].Year, body.Data[0].Month));
+        Assert.Equal(4150m, body.Data[^1].Balance);
+        Assert.Contains("\"balance\":4150", json);
+    }
+
+    [Theory]
+    [InlineData("/v1/summary/history")]                              // sem ano e mês
+    [InlineData("/v1/summary/history?year=2026&month=0")]            // mês inválido
+    [InlineData("/v1/summary/history?year=2026&month=11&months=0")]  // nenhum mês
+    [InlineData("/v1/summary/history?year=2026&month=11&months=13")] // acima do teto
+    public async Task History_MissingOrInvalidParameters_Returns400(string url)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task History_WithoutToken_Returns401()
+    {
+        var response = await db.Api.CreateClient().GetAsync("/v1/summary/history?year=2026&month=11");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 }

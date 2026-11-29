@@ -167,4 +167,57 @@ public class SummaryHandlerTests(PostgresFixture db)
         Assert.Empty(summary.Data.Categories);
         Assert.Equal((2026, 11), (summary.Data.Year, summary.Data.Month));
     }
+
+    // ---------- Histórico mês a mês (gráfico do painel) ----------
+
+    private Task<Trocado.Core.Responses.Response<List<Trocado.Core.Responses.Summary.MonthTotals>>> GetHistoryAsync(
+        int year, int month, int months = 6)
+        => new SummaryHandler(db.CreateContext()).GetHistoryAsync(
+            new GetMonthlyHistoryRequest { Year = year, Month = month, Months = months, UserId = _userId });
+
+    [Fact]
+    public async Task History_ReturnsEveryMonth_OldestFirst_AcrossTheYearTurn()
+    {
+        var history = (await GetHistoryAsync(2027, 2)).Data!;
+
+        Assert.Equal(
+            [(2026, 9), (2026, 10), (2026, 11), (2026, 12), (2027, 1), (2027, 2)],
+            history.Select(x => (x.Year, x.Month)));
+        Assert.All(history, x => Assert.Equal(0m, x.TotalIncome + x.TotalExpense)); // sem dados: zeros
+    }
+
+    [Fact]
+    public async Task History_SumsPerMonth_ByTheCategoryType_OnlyInsideTheWindow()
+    {
+        var salary = await SeedCategoryAsync("Salário", ETransactionType.Income);
+        var market = await SeedCategoryAsync("Mercado", ETransactionType.Expense);
+        var rent = await SeedCategoryAsync("Aluguel", ETransactionType.Expense);
+        await SeedTransactionsAsync(salary, (2026, 10, 5, 5000m), (2026, 11, 5, 5200m));
+        await SeedTransactionsAsync(market, (2026, 10, 1, 300m), (2026, 10, 31, 200m), (2026, 11, 30, 100m));
+        await SeedTransactionsAsync(rent, (2026, 11, 10, 1500m));
+        await SeedTransactionsAsync(market,
+            (2026, 9, 30, 999m),   // um dia antes da janela de 3 meses (out–dez): fora
+            (2027, 1, 1, 999m));   // um dia depois: fora
+
+        var history = (await GetHistoryAsync(2026, 12, months: 3)).Data!;
+
+        var october = history[0];
+        Assert.Equal((5000m, 500m, 4500m), (october.TotalIncome, october.TotalExpense, october.Balance));
+        var november = history[1];
+        Assert.Equal((5200m, 1600m), (november.TotalIncome, november.TotalExpense));
+        Assert.Equal((0m, 0m), (history[2].TotalIncome, history[2].TotalExpense)); // dezembro vazio
+    }
+
+    [Fact]
+    public async Task History_IgnoresOtherUsersData()
+    {
+        var mine = await SeedCategoryAsync("Mercado", ETransactionType.Expense);
+        var theirs = await SeedCategoryAsync("Mercado", ETransactionType.Expense, userId: Guid.NewGuid());
+        await SeedTransactionsAsync(mine, (2026, 11, 3, 10m));
+        await SeedTransactionsAsync(theirs, (2026, 11, 3, 5000m));
+
+        var history = (await GetHistoryAsync(2026, 11, months: 1)).Data!;
+
+        Assert.Equal(10m, Assert.Single(history).TotalExpense);
+    }
 }

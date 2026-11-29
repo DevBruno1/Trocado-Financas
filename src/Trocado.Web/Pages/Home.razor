@@ -71,6 +71,53 @@ else
         </MudItem>
     </MudGrid>
 
+    @* Gráficos: para onde foi o dinheiro no mês e como os últimos 6 meses se comparam *@
+    <MudGrid Spacing="6" Class="mb-10">
+        <MudItem xs="12" md="5">
+            <MudText Typo="Typo.h6" Class="mb-3">Para onde foi</MudText>
+            <MudPaper Outlined Class="pa-5 chart-card">
+                @if (_donutValues.Length == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Nenhuma despesa neste mês.</MudText>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap align-center justify-center gap-6">
+                        <MudChart T="double" ChartType="ChartType.Donut" ChartSeries="_donutSeries" ChartLabels="_donutLabels"
+                                  ChartOptions="_donutOptions" Width="170px" Height="170px" />
+                        @* Legenda própria: a do MudChart corta nomes longos e não mostra valor nem % *@
+                        <ul class="chart-legend">
+                            @for (var i = 0; i < _slices.Count; i++)
+                            {
+                                var slice = _slices[i];
+                                <li>
+                                    <span class="dot" style="background: @Palette[i % Palette.Length];"></span>
+                                    <span class="name">@slice.Name</span>
+                                    <span class="mud-text-secondary">@slice.Percent%</span>
+                                    <span class="value">@Money.Format(slice.Total)</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="7">
+            <MudText Typo="Typo.h6" Class="mb-3">Últimos 6 meses</MudText>
+            <MudPaper Outlined Class="pa-5 chart-card">
+                @if (_history is null)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Não foi possível carregar o histórico.</MudText>
+                }
+                else
+                {
+                    <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="_historySeries" ChartLabels="_historyLabels"
+                              ChartOptions="_barOptions" Width="100%" Height="260px" MatchBoundsToSize LegendPosition="Position.Bottom" />
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
     <MudGrid Spacing="6">
         @* Orçamento: despesas, já ordenadas pela Api (quem mais gastou primeiro) *@
         <MudItem xs="12" md="7">
@@ -182,11 +229,63 @@ else
         _month = MonthPeriod.Parse(Mes, DateOnly.FromDateTime(DateTime.Today));
         _loading = true;
 
-        var result = await SummaryHandler.GetMonthlyAsync(new GetMonthlySummaryRequest { Year = _month.Year, Month = _month.Month });
+        // As duas chamadas em paralelo: o painel espera a mais lenta, não a soma das duas
+        var summaryTask = SummaryHandler.GetMonthlyAsync(new GetMonthlySummaryRequest { Year = _month.Year, Month = _month.Month });
+        var historyTask = SummaryHandler.GetHistoryAsync(new GetMonthlyHistoryRequest { Year = _month.Year, Month = _month.Month, Months = 6 });
+        var result = await summaryTask;
+        var history = await historyTask;
+
         _summary = result.IsSuccess ? result.Data : null;
         _error = result.Message;
+        // Se só o histórico falhar, o painel continua: o gráfico mostra o aviso no lugar dele
+        _history = history.IsSuccess ? history.Data : null;
+        BuildCharts();
         _loading = false;
     }
+
+    // ---------- Gráficos ----------
+
+    // Tons do próprio tema (pinho, latão, azul-ardósia, sálvia, tijolo...), legíveis nos dois temas
+    private static readonly string[] Palette =
+        ["#2F6B4F", "#B08D57", "#3D5A80", "#8CC5B0", "#A33A2B", "#CDAE7A", "#8FA9CC", "#6B6862"];
+
+    private List<MonthTotals>? _history;
+    private List<DonutSlice> _slices = [];
+    private double[] _donutValues = [];
+    private string[] _donutLabels = [];
+    private List<ChartSeries<double>> _donutSeries = [];
+    private string[] _historyLabels = [];
+    private List<ChartSeries<double>> _historySeries = [];
+
+    private readonly DonutChartOptions _donutOptions = new() { ChartPalette = Palette, ShowLegend = false };
+    private readonly BarChartOptions _barOptions = new()
+    {
+        ChartPalette = ["#4F8A6B", "#B08D57"], // receitas verde, despesas latão
+        YAxisToStringFunc = v => Money.Compact((decimal)v),
+        MaxNumYAxisTicks = 5, // sem isso, o eixo ganha uma marcação a cada ~R$ 300 e os rótulos se repetem
+    };
+
+    private void BuildCharts()
+    {
+        _slices = DonutSlices.Build(Expenses.Select(x => (x.Name, x.Total)));
+        _donutValues = _slices.Select(x => (double)x.Total).ToArray();
+        _donutLabels = _slices.Select(x => x.Name).ToArray();
+        _donutSeries = [new ChartSeries<double> { Name = "Despesas", Data = new ChartData<double>(_donutValues) }];
+
+        var months = _history ?? [];
+        _historyLabels = months.Select(x => MonthLabel(x.Month)).ToArray();
+        _historySeries =
+        [
+            new ChartSeries<double> { Name = "Receitas", Data = new ChartData<double>(months.Select(x => (double)x.TotalIncome).ToArray()) },
+            new ChartSeries<double> { Name = "Despesas", Data = new ChartData<double>(months.Select(x => (double)x.TotalExpense).ToArray()) },
+        ];
+    }
+
+    private static readonly System.Globalization.CultureInfo PtBr = new("pt-BR");
+
+    // "nov", "dez"... (sem o ponto que o pt-BR põe na abreviação)
+    private static string MonthLabel(int month)
+        => PtBr.DateTimeFormat.GetAbbreviatedMonthName(month).TrimEnd('.');
 
     private static string RemainingText(CategorySummary line) => line.RemainingLimit switch
     {

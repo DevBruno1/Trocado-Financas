@@ -180,3 +180,18 @@ public class WebSummaryHandlerTests
         Assert.Equal(4150m, result.Data!.Balance); // calculado no Core, nos dois lados
     }
 }
+
+public class WebSummaryHistoryHandlerTests
+{
+    [Fact]
+    public async Task SendsYearMonthAndMonths()
+    {
+        var api = new RecordingApi("""{"data":[{"year":2026,"month":11,"totalIncome":5000,"totalExpense":850}],"statusCode":200}""");
+
+        var result = await new Trocado.Web.Handlers.SummaryHandler(api.Client())
+            .GetHistoryAsync(new GetMonthlyHistoryRequest { Year = 2026, Month = 11, Months = 6 });
+
+        Assert.Equal("?year=2026&month=11&months=6", api.Request!.RequestUri!.Query);
+        Assert.Equal(4150m, Assert.Single(result.Data!).Balance);
+    }
+}
