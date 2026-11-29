@@ -13,7 +13,7 @@
 
 - **Lançamentos** de receitas e despesas, por mês e por categoria
 - **Orçamento por categoria**: um limite mensal para cada despesa, com barra que muda de cor perto do limite
-- **Painel do mês**: receitas, despesas, saldo, quanto resta de cada orçamento e de onde veio o dinheiro
+- **Painel do mês**: receitas, despesas, saldo, quanto resta de cada orçamento e de onde veio o dinheiro, com gráfico de rosca dos gastos por categoria e de barras com receitas e despesas dos últimos 6 meses
 - **Metas** (uma viagem, uma reserva de emergência) com depósitos, retiradas e progresso
 - **Relatório mensal** para baixar em **PDF** ou **CSV** (abre direto no Excel em português)
 - **Conta com confirmação de e-mail**: só entra quem confirmou
@@ -90,7 +90,7 @@ Os e-mails de confirmação não saem da sua máquina: aparecem em **http://loca
 dotnet test
 ```
 
-São **421 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **444 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 
