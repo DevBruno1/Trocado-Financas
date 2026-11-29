@@ -7,7 +7,7 @@ copia alguns valores e liga o deploy automático no GitHub. Leva uns 40 minutos 
 GitHub (push na main)
    │  CI: build + todos os testes (Postgres de verdade via Testcontainers)
    │  só se passar ↓
-   ├──► Render ............. Api (Docker)    https://trocado-api.onrender.com
+   ├──► Render ............. Api (Docker)    https://trocado-api-tvka.onrender.com
    │       │  aplica as migrations ao subir; /health confere o banco
    │       ▼
    │    Supabase ........... Postgres (Session pooler)
