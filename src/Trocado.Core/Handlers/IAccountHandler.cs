@@ -16,4 +16,10 @@ public interface IAccountHandler
 
     // Sempre a mesma resposta, exista a conta ou não (não revela quais e-mails estão cadastrados)
     Task<Response<object?>> ResendConfirmationAsync(ResendConfirmationRequest request);
+
+    // Envia o link de redefinição. Também responde sempre igual, pelo mesmo motivo.
+    Task<Response<object?>> ForgotPasswordAsync(ForgotPasswordRequest request);
+
+    // Troca a senha pelo link do e-mail. Não devolve token: a pessoa entra com a senha nova.
+    Task<Response<object?>> ResetPasswordAsync(ResetPasswordRequest request);
 }

@@ -17,6 +17,7 @@
 - **Metas** (uma viagem, uma reserva de emergência) com depósitos, retiradas e progresso
 - **Relatório mensal** para baixar em **PDF** ou **CSV** (abre direto no Excel em português)
 - **Conta com confirmação de e-mail**: só entra quem confirmou
+- **Esqueci minha senha**: link por e-mail que vale 1 hora e funciona uma vez só
 - **Tema claro e escuro**, seguindo o sistema ou a escolha do usuário
 - Layout que funciona no celular
 
@@ -82,7 +83,7 @@ dotnet run --project src/Trocado.Api -- --Database:MigrateOnStartup=true
 dotnet run --project src/Trocado.Web
 ```
 
-Os e-mails de confirmação não saem da sua máquina: aparecem em **http://localhost:8025** (Mailpit).
+Os e-mails (confirmação e nova senha) não saem da sua máquina: aparecem em **http://localhost:8025** (Mailpit).
 
 ## Testes
 
@@ -90,7 +91,7 @@ Os e-mails de confirmação não saem da sua máquina: aparecem em **http://loca
 dotnet test
 ```
 
-São **444 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **462 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 
@@ -104,4 +105,4 @@ O passo a passo completo, do zero e de graça, está em [docs/deploy.md](docs/de
 - Contas recorrentes com lembrete por e-mail
 - Importação de extrato bancário (CSV/OFX)
 - Receita prevista por categoria
-- Recuperação de senha e refresh token
+- Refresh token (sessão que se renova sem pedir a senha de novo)

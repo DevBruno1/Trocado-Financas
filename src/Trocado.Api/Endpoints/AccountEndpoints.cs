@@ -50,6 +50,35 @@ public static class AccountEndpoints
             .WithDescription("Responde sempre a mesma mensagem, exista a conta ou não, para não revelar quais e-mails estão cadastrados.")
             .Produces<Response<object?>>(StatusCodes.Status200OK)
             .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/forgot-password", ForgotPasswordAsync)
+            .WithName("Account: ForgotPassword")
+            .WithSummary("Envia um link para criar uma nova senha (vale por 1 hora).")
+            .WithDescription("Responde sempre a mesma mensagem, exista a conta ou não, para não revelar quais e-mails estão cadastrados.")
+            .Produces<Response<object?>>(StatusCodes.Status200OK)
+            .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/reset-password", ResetPasswordAsync)
+            .WithName("Account: ResetPassword")
+            .WithSummary("Troca a senha usando o link do e-mail.")
+            .WithDescription(
+                "Retorna 400 se o link for inválido, adulterado, já tiver sido usado ou tiver passado de 1 hora, " +
+                "ou se a senha não seguir as regras. Desbloqueia a conta e confirma o e-mail, se ainda não estava.")
+            .Produces<Response<object?>>(StatusCodes.Status200OK)
+            .Produces<Response<object?>>(StatusCodes.Status400BadRequest)
+            .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(IAccountHandler handler, ForgotPasswordRequest request)
+    {
+        var result = await handler.ForgotPasswordAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
+    }
+
+    private static async Task<IResult> ResetPasswordAsync(IAccountHandler handler, ResetPasswordRequest request)
+    {
+        var result = await handler.ResetPasswordAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
     // Sem Location no 201: a conta não tem um GET próprio na v1

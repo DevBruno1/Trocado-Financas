@@ -26,6 +26,8 @@ public class AccountHandler(
     private const string InvalidCredentials = "E-mail ou senha inválidos.";
     private const string InvalidLink = "Este link de confirmação é inválido ou expirou. Peça um novo.";
     private const string ResendMessage = "Se houver uma conta aguardando confirmação com esse e-mail, enviamos um novo link.";
+    private const string ForgotMessage = "Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha. Ele vale por 1 hora.";
+    private const string InvalidResetLink = "Este link de redefinição é inválido, já foi usado ou expirou. Peça um novo.";
 
     public async Task<Response<TokenResponse?>> RegisterAsync(RegisterRequest request)
     {
@@ -134,27 +136,98 @@ public class AccountHandler(
         return new Response<object?>(null, StatusCodes.Status200OK, ResendMessage);
     }
 
-    // Falha no envio NÃO desfaz o cadastro: a conta fica criada e a pessoa usa o "reenviar".
-    // É a exceção à regra de "sem try/catch no handler": aqui a falha é esperada (provedor de
-    // e-mail fora do ar) e tem um caminho de recuperação.
+    public async Task<Response<object?>> ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+
+        // Envia só se a conta existir; a RESPOSTA é a mesma nos dois casos (sem enumeração de e-mails).
+        // Conta ainda não confirmada também recebe: abrir o link prova que o e-mail é dela (ver Reset).
+        if (user is not null)
+        {
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            await TrySendAsync(user, PasswordResetEmail.Create(user.Email!, BuildLink("redefinir-senha", user, token)),
+                "redefinição de senha");
+        }
+
+        return new Response<object?>(null, StatusCodes.Status200OK, ForgotMessage);
+    }
+
+    public async Task<Response<object?>> ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        // Link adulterado (id que não é Guid, token que não decodifica): a mesma resposta de link inválido
+        if (!Guid.TryParse(request.UserId, out _))
+            return InvalidReset();
+
+        var user = await userManager.FindByIdAsync(request.UserId);
+        if (user is null)
+            return InvalidReset();
+
+        string token;
+        try
+        {
+            token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
+        }
+        catch (FormatException)
+        {
+            return InvalidReset();
+        }
+
+        // O Identity confere o token (deste usuário, dentro de 1 hora, não adulterado), aplica as regras
+        // de senha, grava o hash novo e troca o "security stamp". Trocar o stamp invalida este mesmo
+        // token: o link funciona UMA vez só.
+        var result = await userManager.ResetPasswordAsync(user, token, request.Password);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+                return InvalidReset();
+
+            // As regras do request espelham as do Identity, então isto quase nunca acontece
+            return new Response<object?>(null, StatusCodes.Status400BadRequest,
+                string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
+
+        // Quem foi bloqueado por errar a senha 5 vezes e veio redefinir não precisa esperar os 15 minutos
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        // O link chegou no e-mail da pessoa: isso também prova que o e-mail é dela
+        if (!await userManager.IsEmailConfirmedAsync(user))
+            await userManager.ConfirmEmailAsync(user, await userManager.GenerateEmailConfirmationTokenAsync(user));
+
+        return new Response<object?>(null, StatusCodes.Status200OK, "Senha alterada. Entre com a nova senha.");
+    }
+
     private async Task<bool> TrySendConfirmationAsync(User user)
     {
         var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        return await TrySendAsync(user, ConfirmationEmail.Create(user.Email!, BuildLink("confirmar-email", user, token)),
+            "confirmação");
+    }
 
-        // Token em Base64URL: o token puro tem "+", "/" e "=", que quebram dentro de uma URL
-        var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var link = QueryHelpers.AddQueryString(
-            $"{emailOptions.Value.FrontendBaseUrl.TrimEnd('/')}/confirmar-email",
-            new Dictionary<string, string?> { ["userId"] = user.Id.ToString(), ["token"] = encodedToken });
+    // Link para uma página do Blazor com ?userId=...&token=...
+    // Token em Base64URL: o token puro tem "+", "/" e "=", que quebram dentro de uma URL
+    private string BuildLink(string page, User user, string token)
+        => QueryHelpers.AddQueryString(
+            $"{emailOptions.Value.FrontendBaseUrl.TrimEnd('/')}/{page}",
+            new Dictionary<string, string?>
+            {
+                ["userId"] = user.Id.ToString(),
+                ["token"] = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)),
+            });
 
+    // Falha no envio NÃO desfaz o que veio antes (a conta fica criada; o pedido de nova senha
+    // pode ser repetido). É a exceção à regra de "sem try/catch no handler": aqui a falha é
+    // esperada (provedor de e-mail fora do ar) e tem um caminho de recuperação.
+    private async Task<bool> TrySendAsync(User user, EmailMessage message, string kind)
+    {
         try
         {
-            await emailSender.SendAsync(ConfirmationEmail.Create(user.Email!, link));
+            await emailSender.SendAsync(message);
             return true;
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Falha ao enviar o e-mail de confirmação para o usuário {UserId}", user.Id);
+            logger.LogError(exception, "Falha ao enviar o e-mail de {Kind} para o usuário {UserId}", kind, user.Id);
             return false;
         }
     }
@@ -164,4 +237,7 @@ public class AccountHandler(
 
     private static Response<TokenResponse?> InvalidConfirmation()
         => new(null, StatusCodes.Status400BadRequest, InvalidLink);
+
+    private static Response<object?> InvalidReset()
+        => new(null, StatusCodes.Status400BadRequest, InvalidResetLink);
 }

@@ -32,7 +32,10 @@
     <MudTextField @bind-Value="_model.Email" For="@(() => _model.Email)" Label="E-mail"
                   InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="email" />
     <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Senha"
-                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-6" autocomplete="current-password" />
+                  InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-2" autocomplete="current-password" />
+    <div class="d-flex justify-end mb-6">
+        <MudLink Href="/esqueci-senha" Typo="Typo.body2">Esqueci minha senha</MudLink>
+    </div>
 
     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
                FullWidth Size="Size.Large" Disabled="_busy">

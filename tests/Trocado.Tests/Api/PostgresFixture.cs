@@ -93,9 +93,10 @@ public class FakeEmailSender : IEmailSender
         => Sent.Where(m => m.To.Equals(email, StringComparison.OrdinalIgnoreCase)).ToList();
 
     // O link vem no texto puro do e-mail; dele saem o userId e o token, como o Blazor faria
-    public static (string UserId, string Token) ReadLink(EmailMessage message)
+    // page: a página do Blazor no link ("confirmar-email" ou "redefinir-senha")
+    public static (string UserId, string Token) ReadLink(EmailMessage message, string page = "confirmar-email")
     {
-        var link = Regex.Match(message.TextBody, @"https?://\S+/confirmar-email\?\S+").Value;
+        var link = Regex.Match(message.TextBody, $@"https?://\S+/{page}\?\S+").Value;
         var query = QueryHelpers.ParseQuery(new Uri(link).Query);
         return (query["userId"]!, query["token"]!);
     }

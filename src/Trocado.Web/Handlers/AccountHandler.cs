@@ -20,4 +20,10 @@ public class AccountHandler(ApiClient api) : IAccountHandler
 
     public Task<Response<object?>> ResendConfirmationAsync(ResendConfirmationRequest request)
         => api.PostAsync<object?>("v1/account/resend-confirmation", request);
+
+    public Task<Response<object?>> ForgotPasswordAsync(ForgotPasswordRequest request)
+        => api.PostAsync<object?>("v1/account/forgot-password", request);
+
+    public Task<Response<object?>> ResetPasswordAsync(ResetPasswordRequest request)
+        => api.PostAsync<object?>("v1/account/reset-password", request);
 }

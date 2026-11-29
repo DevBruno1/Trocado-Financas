@@ -43,14 +43,26 @@ public static class AuthSetup
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 options.Lockout.AllowedForNewUsers = true;
+
+                // O token de "esqueci a senha" sai de um gerador PRÓPRIO, com validade menor (abaixo)
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider<User>.ProviderName;
             })
             .AddEntityFrameworkStores<AppDbContext>()
             // Geradores de token do Identity: é daqui que sai o token do link de confirmação.
-            // Ele é assinado com Data Protection (no Azure, as chaves ficam guardadas pelo App Service).
-            .AddDefaultTokenProviders();
+            // Ele é assinado com Data Protection (as chaves ficam no banco, ver ProductionSetup).
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider<User>>(PasswordResetTokenProvider<User>.ProviderName);
 
         // O link de confirmação vale por 24 horas
         services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(24));
+
+        // O de redefinir a senha, só 1 hora: quem tem o link troca a senha da conta, então
+        // um link esquecido na caixa de entrada precisa parar de valer logo
+        services.Configure<PasswordResetTokenProviderOptions>(options =>
+        {
+            options.Name = PasswordResetTokenProvider<User>.ProviderName;
+            options.TokenLifespan = TimeSpan.FromHours(1);
+        });
 
         // 3. Autenticação: "quem é você?" — lida com o header Authorization: Bearer <token>
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
