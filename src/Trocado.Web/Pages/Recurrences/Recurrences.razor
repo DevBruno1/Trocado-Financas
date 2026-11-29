@@ -1,0 +1,300 @@
+@page "/recorrentes"
+@using Trocado.Core.Requests.Categories
+@using Trocado.Core.Requests.Recurrences
+@using Trocado.Core.Requests.Transactions
+@using Trocado.Core.Responses.Recurrences
+@inject IRecurrenceHandler RecurrenceHandler
+@inject ICategoryHandler CategoryHandler
+@inject ITransactionHandler TransactionHandler
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Contas do mês · Trocado</PageTitle>
+
+<div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-8">
+    <div>
+        <MudText Class="eyebrow mb-2">Dinheiro</MudText>
+        <MudText Typo="Typo.h2">Contas do mês</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+               OnClick="() => OpenRecurrenceDialogAsync(null)" Disabled="_categories.Count == 0">Nova conta recorrente</MudButton>
+</div>
+
+<div class="mb-6">
+    <MonthNavigator Month="_month" />
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate Color="Color.Primary" />
+}
+else if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+}
+else if (_categories.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudText Typo="Typo.h4" Class="mb-2">Antes, uma categoria</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center">Toda conta recorrente pertence a uma categoria, como Moradia ou Assinaturas.</MudText>
+        <MudButton Href="/categorias" Variant="Variant.Filled" Color="Color.Primary">Criar categorias</MudButton>
+    </MudPaper>
+}
+else if (_recurrences.Count == 0)
+{
+    <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
+        <MudIcon Icon="@Icons.Material.Outlined.EventRepeat" Color="Color.Primary" Style="font-size: 3rem;" Class="mb-4" />
+        <MudText Typo="Typo.h4" Class="mb-2">Cadastre uma vez, acompanhe todo mês</MudText>
+        <MudText Class="mud-text-secondary mb-6" Align="Align.Center" Style="max-width: 480px;">
+            Aluguel, internet, assinaturas, salário: o que se repete todo mês aparece aqui como um checklist,
+            com o vencimento. Ao pagar, é só lançar.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => OpenRecurrenceDialogAsync(null)">Cadastrar a primeira</MudButton>
+    </MudPaper>
+}
+else
+{
+    @* Os números do mês *@
+    <MudGrid Spacing="4" Class="mb-8">
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Falta pagar</MudText>
+                <div class="figure @(_bills.OverdueCount > 0 ? "mud-error-text" : string.Empty)">@Money.Format(_bills.PendingAmount)</div>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @Plural(_bills.PendingCount, "conta", "contas")@(_bills.OverdueCount > 0 ? $" · {Plural(_bills.OverdueCount, "atrasada", "atrasadas")}" : string.Empty)
+                </MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Já pago</MudText>
+                <div class="figure">@Money.Format(_bills.PaidAmount)</div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined Class="pa-6">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">A receber</MudText>
+                <div class="figure mud-success-text">@Money.Format(_bills.PendingIncomeAmount)</div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* O checklist *@
+    <MudText Typo="Typo.h6" Class="mb-3">@_month.Title</MudText>
+    <MudPaper Outlined Class="mb-10">
+        @if (_bills.All.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="pa-5 mud-text-secondary">Nenhuma conta recorrente vale para este mês.</MudText>
+        }
+        @for (var i = 0; i < _bills.All.Count; i++)
+        {
+            var bill = _bills.All[i];
+            var status = _bills.StatusOf(bill);
+            if (i > 0)
+            {
+                <MudDivider />
+            }
+            <div class="bill-row px-5 py-4">
+                <div class="bill-day @(status == BillStatus.Paid ? "paid" : string.Empty)">
+                    <span class="day">@bill.DueDate.Day.ToString("00")</span>
+                    <span class="month">@bill.DueDate.ToString("MMM").TrimEnd('.')</span>
+                </div>
+                <div class="bill-main">
+                    <MudText Style="font-weight: 600;">@bill.Description</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @bill.CategoryName
+                        @if (bill.IsPaid)
+                        {
+                            <span> · lançada em @bill.PaidDate!.Value.ToString("dd/MM")</span>
+                        }
+                    </MudText>
+                </div>
+                <div class="bill-amount">
+                    <MudText Style="font-weight: 600;" Class="@(bill.Type == ETransactionType.Income ? "mud-success-text" : string.Empty)">
+                        @Money.Format(bill.PaidAmount ?? bill.ExpectedAmount)
+                    </MudText>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="ChipColor(status)" Class="ma-0">
+                        @_bills.LabelOf(bill)
+                    </MudChip>
+                </div>
+                <div class="bill-action">
+                    @if (bill.IsPaid)
+                    {
+                        <MudTooltip Text="Desfazer o lançamento">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Undo" Size="Size.Small"
+                                           OnClick="() => UndoAsync(bill)" aria-label="Desfazer o lançamento" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   OnClick="() => OpenPayDialogAsync(bill)">
+                            @(bill.Type == ETransactionType.Income ? "Receber" : "Lançar")
+                        </MudButton>
+                    }
+                </div>
+            </div>
+        }
+    </MudPaper>
+
+    @* O cadastro *@
+    <MudText Typo="Typo.h6" Class="mb-3">Suas contas recorrentes</MudText>
+    <MudPaper Outlined>
+        @for (var i = 0; i < _recurrences.Count; i++)
+        {
+            var recurrence = _recurrences[i];
+            if (i > 0)
+            {
+                <MudDivider />
+            }
+            <div class="d-flex align-center justify-space-between gap-4 px-5 py-4">
+                <div style="min-width: 0;">
+                    <MudText Style="font-weight: 600;">@recurrence.Description</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@Schedule(recurrence)</MudText>
+                </div>
+                <div class="d-flex align-center gap-2" style="white-space: nowrap;">
+                    <MudText Class="@(recurrence.Category?.Type == ETransactionType.Income ? "mud-success-text" : string.Empty)">
+                        @Money.Format(recurrence.Amount)
+                    </MudText>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                   OnClick="() => OpenRecurrenceDialogAsync(recurrence)" aria-label="Editar conta recorrente" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small"
+                                   OnClick="() => DeleteAsync(recurrence)" aria-label="Excluir conta recorrente" />
+                </div>
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today); // relógio do usuário
+    private static readonly System.Globalization.CultureInfo PtBr = new("pt-BR");
+
+    private MonthPeriod _month;
+    private List<Category> _categories = [];
+    private List<Recurrence> _recurrences = [];
+    private MonthBills _bills = new([], Today);
+    private bool _loading = true;
+    private string? _error;
+
+    // Roda na abertura e toda vez que o ?mes= muda (setas do MonthNavigator)
+    protected override async Task OnParametersSetAsync()
+    {
+        _month = MonthPeriod.Parse(Mes, Today);
+        _loading = true;
+
+        if (_categories.Count == 0)
+            _categories = (await CategoryHandler.GetAllAsync(new GetAllCategoriesRequest())).Data ?? [];
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        // As duas em paralelo: o cadastro e o checklist do mês
+        var recurrencesTask = RecurrenceHandler.GetAllAsync(new GetAllRecurrencesRequest());
+        var monthTask = RecurrenceHandler.GetByMonthAsync(new GetRecurrencesByMonthRequest { Year = _month.Year, Month = _month.Month });
+        var recurrences = await recurrencesTask;
+        var month = await monthTask;
+
+        _error = !recurrences.IsSuccess ? recurrences.Message : !month.IsSuccess ? month.Message : null;
+        _recurrences = recurrences.Data ?? [];
+        _bills = new MonthBills(month.Data ?? [], Today);
+        _loading = false;
+    }
+
+    private static Color ChipColor(BillStatus status) => status switch
+    {
+        BillStatus.Paid => Color.Success,
+        BillStatus.Overdue => Color.Error,
+        BillStatus.DueToday => Color.Warning,
+        _ => Color.Default,
+    };
+
+    private static string Plural(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+
+    // "Todo dia 10 · Moradia · desde nov/2026" / "... · de nov/2026 a mar/2027"
+    private static string Schedule(Recurrence recurrence)
+    {
+        var day = recurrence.DayOfMonth == 31 ? "Todo último dia" : $"Todo dia {recurrence.DayOfMonth}";
+        var start = recurrence.StartMonth.ToString("MMM/yyyy", PtBr).Replace(".", "");
+        var period = recurrence.EndMonth is { } end
+            ? $"de {start} a {end.ToString("MMM/yyyy", PtBr).Replace(".", "")}"
+            : $"desde {start}";
+        return $"{day} · {recurrence.Category?.Name} · {period}";
+    }
+
+    private async Task OpenRecurrenceDialogAsync(Recurrence? recurrence)
+    {
+        var parameters = new DialogParameters<RecurrenceDialog>
+        {
+            { x => x.Recurrence, recurrence },
+            { x => x.Categories, _categories },
+            { x => x.DefaultStartMonth, _month.FirstDay },
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+
+        var dialog = await DialogService.ShowAsync<RecurrenceDialog>(null, parameters, options);
+        if (await dialog.Result is { Canceled: false } result)
+        {
+            Snackbar.Add(result.Data as string ?? "Conta recorrente salva.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task OpenPayDialogAsync(RecurrenceOccurrence occurrence)
+    {
+        var parameters = new DialogParameters<PayDialog>
+        {
+            { x => x.Occurrence, occurrence },
+            { x => x.Month, _month },
+            { x => x.Today, Today },
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+
+        var dialog = await DialogService.ShowAsync<PayDialog>(null, parameters, options);
+        if (await dialog.Result is { Canceled: false } result)
+        {
+            Snackbar.Add(result.Data as string ?? "Lançamento criado.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    // Desfazer = excluir o lançamento que a conta gerou: ela volta para "a pagar"
+    private async Task UndoAsync(RecurrenceOccurrence occurrence)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Desfazer o lançamento",
+            $"Excluir o lançamento de {Money.Format(occurrence.PaidAmount ?? 0)} de {occurrence.Description}? A conta volta para \"a pagar\".",
+            yesText: "Desfazer", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await TransactionHandler.DeleteAsync(new DeleteTransactionRequest { Id = occurrence.TransactionId!.Value });
+        Snackbar.Add(result.IsSuccess ? "Lançamento desfeito." : result.Message ?? "Não foi possível desfazer.",
+            result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+            await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Recurrence recurrence)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Excluir conta recorrente",
+            $"Excluir \"{recurrence.Description}\"? Ela some dos próximos meses; os lançamentos já feitos continuam.",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirmed != true)
+            return;
+
+        var result = await RecurrenceHandler.DeleteAsync(new DeleteRecurrenceRequest { Id = recurrence.Id });
+        Snackbar.Add(result.Message ?? "Não foi possível excluir.", result.IsSuccess ? Severity.Success : Severity.Warning);
+
+        if (result.IsSuccess)
+            await LoadAsync();
+    }
+}

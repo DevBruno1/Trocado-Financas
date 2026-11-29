@@ -17,6 +17,10 @@ public static class Configuration
     public const int GoalNameMinLength = 2;
     public const int GoalNameMaxLength = 50;
 
+    // A descrição da recorrência vira a descrição do lançamento: cabe no limite dele (150)
+    public const int RecurrenceDescriptionMinLength = 2;
+    public const int RecurrenceDescriptionMaxLength = 80;
+
     // As MESMAS regras de senha ficam no request (para o Blazor mostrar o erro no formulário)
     // e nas opções do Identity, no Program.cs (a última barreira). Um lugar só para mudar.
     public const int PasswordMinLength = 8;

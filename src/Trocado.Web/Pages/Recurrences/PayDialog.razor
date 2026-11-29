@@ -1,0 +1,92 @@
+@using Trocado.Core.Requests.Recurrences
+@using Trocado.Core.Responses.Recurrences
+@inject IRecurrenceHandler RecurrenceHandler
+
+@* "Lançar" uma conta do checklist: já vem com o valor previsto e a data (hoje, ou o vencimento
+   se for outro mês). A pessoa ajusta se a conta veio diferente e confirma. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(IsIncome ? "Receber" : "Lançar") @Occurrence.Description</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-5">
+            Previsto: @Money.Format(Occurrence.ExpectedAmount), com vencimento em @Occurrence.DueDate.ToString("dd/MM").
+            Vira um lançamento em @Occurrence.CategoryName.
+        </MudText>
+
+        <EditForm id="pay-form" Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <MudNumericField T="decimal" @bind-Value="_model.Amount" For="@(() => _model.Amount)"
+                             Label="Valor" Adornment="Adornment.Start" AdornmentText="R$" Format="N2"
+                             HideSpinButtons Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            <MudDatePicker @bind-Date="PickerDate" Label="Data" Variant="Variant.Outlined"
+                           DateFormat="dd/MM/yyyy" Editable="true" />
+            <ValidationMessage For="@(() => _model.Date)" class="mud-error-text mud-typography-caption d-block ml-3" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="pay-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Lançando..." : IsIncome ? "Receber" : "Lançar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public RecurrenceOccurrence Occurrence { get; set; } = null!;
+    [Parameter] public MonthPeriod Month { get; set; }
+    [Parameter] public DateOnly Today { get; set; }
+
+    private bool IsIncome => Occurrence.Type == ETransactionType.Income;
+    private PayRecurrenceRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private DateTime? PickerDate
+    {
+        get => _model.Date?.ToDateTime(TimeOnly.MinValue);
+        set => _model.Date = value is null ? null : DateOnly.FromDateTime(value.Value);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _model = new PayRecurrenceRequest
+        {
+            RecurrenceId = Occurrence.RecurrenceId,
+            Year = Month.Year,
+            Month = Month.Month,
+            Amount = Occurrence.ExpectedAmount,
+            // No mês atual, a pessoa costuma lançar no dia em que pagou (hoje); em outro mês, o vencimento
+            Date = MonthPeriod.From(Today) == Month ? Today : Occurrence.DueDate,
+        };
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = await RecurrenceHandler.PayAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            MudDialog.Close(DialogResult.Ok(result.Message));
+            return;
+        }
+
+        _error = result.Message; // ex.: 409 "Esta conta já foi lançada neste mês." (outra aba)
+        _busy = false;
+    }
+}

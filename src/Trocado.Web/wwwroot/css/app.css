@@ -287,3 +287,71 @@ html[data-theme="dark"] body {
 .chart-card .mud-charts-xaxis text {
     fill: var(--mud-palette-text-secondary);
 }
+
+/* ---------- Contas do mês (checklist) ---------- */
+
+/* Data | descrição | valor + selo | ação. No celular, a ação desce para baixo do valor. */
+.bill-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 16px;
+}
+
+.bill-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    padding: 6px 0;
+    border-radius: 10px;
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
+    color: var(--mud-palette-primary);
+}
+
+    .bill-day .day {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-size: 1.5rem;
+    }
+
+    .bill-day .month {
+        font-size: .625rem;
+        font-weight: 600;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+
+    /* Já lançada: a data perde o destaque, o olho vai para o que falta */
+    .bill-day.paid {
+        background-color: transparent;
+        color: var(--mud-palette-text-secondary);
+    }
+
+.bill-main {
+    min-width: 0;
+}
+
+.bill-amount {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.bill-action {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 88px;
+}
+
+@media (max-width: 600px) {
+    .bill-row {
+        grid-template-columns: 48px minmax(0, 1fr) auto;
+    }
+
+    .bill-action {
+        grid-column: 2 / -1;
+        justify-content: flex-start;
+    }
+}

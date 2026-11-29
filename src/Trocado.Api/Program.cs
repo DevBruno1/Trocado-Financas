@@ -30,6 +30,7 @@ builder.Services.AddScoped<IAccountHandler, AccountHandler>();
 builder.Services.AddScoped<ICategoryHandler, CategoryHandler>();
 builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
+builder.Services.AddScoped<IRecurrenceHandler, RecurrenceHandler>();
 builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
 builder.Services.AddScoped<MonthlyReportBuilder>();
 
@@ -70,6 +71,7 @@ app.MapAccountEndpoints();      // anônimos: cadastro e login
 app.MapCategoryEndpoints();     // os demais exigem token (RequireAuthorization no grupo)
 app.MapTransactionEndpoints();
 app.MapGoalEndpoints();
+app.MapRecurrenceEndpoints();
 app.MapSummaryEndpoints();
 app.MapReportEndpoints();
 app.MapTrocadoHealth();         // /health, sem token: usado pelo Render e pela tarefa agendada

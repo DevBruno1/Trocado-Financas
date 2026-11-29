@@ -380,6 +380,61 @@ namespace Trocado.Api.Data.Migrations
                     b.ToTable("goal_contributions", (string)null);
                 });
 
+            modelBuilder.Entity("Trocado.Core.Models.Recurrence", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<long>("CategoryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("category_id");
+
+                    b.Property<int>("DayOfMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_month");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("EndMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("end_month");
+
+                    b.Property<DateOnly>("StartMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("start_month");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recurrences");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_recurrences_category_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_recurrences_user_id");
+
+                    b.ToTable("recurrences", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recurrences_day_of_month", "day_of_month BETWEEN 1 AND 31");
+                        });
+                });
+
             modelBuilder.Entity("Trocado.Core.Models.Transaction", b =>
                 {
                     b.Property<long>("Id")
@@ -407,6 +462,14 @@ namespace Trocado.Api.Data.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("description");
 
+                    b.Property<long?>("RecurrenceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recurrence_id");
+
+                    b.Property<DateOnly?>("RecurrenceMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("recurrence_month");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -416,6 +479,11 @@ namespace Trocado.Api.Data.Migrations
 
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("ix_transactions_category_id");
+
+                    b.HasIndex("RecurrenceId", "RecurrenceMonth")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transactions_recurrence_id_recurrence_month")
+                        .HasFilter("recurrence_id IS NOT NULL");
 
                     b.HasIndex("UserId", "Date")
                         .HasDatabaseName("ix_transactions_user_id_date");
@@ -473,6 +541,18 @@ namespace Trocado.Api.Data.Migrations
                         .HasConstraintName("fk_goal_contributions_goals_goal_id");
                 });
 
+            modelBuilder.Entity("Trocado.Core.Models.Recurrence", b =>
+                {
+                    b.HasOne("Trocado.Core.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recurrences_categories_category_id");
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Trocado.Core.Models.Transaction", b =>
                 {
                     b.HasOne("Trocado.Core.Models.Category", "Category")
@@ -481,6 +561,12 @@ namespace Trocado.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_transactions_categories_category_id");
+
+                    b.HasOne("Trocado.Core.Models.Recurrence", null)
+                        .WithMany()
+                        .HasForeignKey("RecurrenceId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_transactions_recurrences_recurrence_id");
 
                     b.Navigation("Category");
                 });

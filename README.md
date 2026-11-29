@@ -12,6 +12,7 @@
 ## O que dá para fazer
 
 - **Lançamentos** de receitas e despesas, por mês e por categoria
+- **Contas do mês**: aluguel, internet, assinaturas e salário cadastrados uma vez viram um checklist mensal com vencimento e aviso de atraso; "Lançar" cria o lançamento com o valor real do mês
 - **Orçamento por categoria**: um limite mensal para cada despesa, com barra que muda de cor perto do limite
 - **Painel do mês**: receitas, despesas, saldo, quanto resta de cada orçamento e de onde veio o dinheiro, com gráfico de rosca dos gastos por categoria e de barras com receitas e despesas dos últimos 6 meses
 - **Metas** (uma viagem, uma reserva de emergência) com depósitos, retiradas e progresso
@@ -92,7 +93,7 @@ Os e-mails (confirmação e nova senha) não saem da sua máquina: aparecem em *
 dotnet test
 ```
 
-São **482 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **520 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 
@@ -103,7 +104,7 @@ O passo a passo completo, do zero e de graça, está em [docs/deploy.md](docs/de
 ## Próximos passos
 
 - Carteiras (conta corrente, cartão, dinheiro)
-- Contas recorrentes com lembrete por e-mail
+- Lembrete por e-mail das contas que vencem
 - Importação de extrato bancário (CSV/OFX)
 - Receita prevista por categoria
 - Tela "Seus aparelhos", para encerrar a sessão de um aparelho específico

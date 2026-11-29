@@ -1,7 +1,9 @@
 @page "/"
 @using Trocado.Core.Requests.Summary
 @using Trocado.Core.Responses.Summary
+@using Trocado.Core.Requests.Recurrences
 @inject ISummaryHandler SummaryHandler
+@inject IRecurrenceHandler RecurrenceHandler
 @inject ReportClient ReportClient
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
@@ -50,7 +52,7 @@ else if (_summary.Categories.Count == 0)
 else
 {
     @* Os três números do mês *@
-    <MudGrid Spacing="4" Class="mb-10">
+    <MudGrid Spacing="4" Class="@(_bills.All.Count > 0 ? "mb-4" : "mb-10")">
         <MudItem xs="12" sm="4">
             <MudPaper Outlined Class="pa-6">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Receitas</MudText>
@@ -70,6 +72,36 @@ else
             </MudPaper>
         </MudItem>
     </MudGrid>
+
+    @* Contas recorrentes do mês: só aparece para quem cadastrou alguma *@
+    @if (_bills.All.Count > 0)
+    {
+        <MudPaper Outlined Class="pa-5 mb-10 d-flex flex-wrap align-center justify-space-between gap-4">
+            <div class="d-flex align-center gap-4">
+                <MudIcon Icon="@Icons.Material.Outlined.EventRepeat" Color="@(_bills.OverdueCount > 0 ? Color.Error : Color.Primary)" />
+                <div>
+                    @if (_bills.PendingCount == 0)
+                    {
+                        <MudText Style="font-weight: 600;">Contas do mês em dia</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Tudo lançado: @Money.Format(_bills.PaidAmount) pagos.</MudText>
+                    }
+                    else
+                    {
+                        <MudText Style="font-weight: 600;">
+                            Falta pagar @Money.Format(_bills.PendingAmount) em @_bills.PendingCount @(_bills.PendingCount == 1 ? "conta" : "contas")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Class="@(_bills.OverdueCount > 0 ? "mud-error-text" : "mud-text-secondary")">
+                            @(_bills.OverdueCount > 0
+                                ? $"{_bills.OverdueCount} {(_bills.OverdueCount == 1 ? "atrasada" : "atrasadas")}"
+                                : NextDueText())
+                        </MudText>
+                    }
+                </div>
+            </div>
+            <MudButton Href="@($"/recorrentes?mes={_month.QueryValue}")" Variant="Variant.Text" Color="Color.Primary"
+                       EndIcon="@Icons.Material.Outlined.ChevronRight">Ver contas</MudButton>
+        </MudPaper>
+    }
 
     @* Gráficos: para onde foi o dinheiro no mês e como os últimos 6 meses se comparam *@
     <MudGrid Spacing="6" Class="mb-10">
@@ -229,19 +261,33 @@ else
         _month = MonthPeriod.Parse(Mes, DateOnly.FromDateTime(DateTime.Today));
         _loading = true;
 
-        // As duas chamadas em paralelo: o painel espera a mais lenta, não a soma das duas
+        // As três chamadas em paralelo: o painel espera a mais lenta, não a soma delas
         var summaryTask = SummaryHandler.GetMonthlyAsync(new GetMonthlySummaryRequest { Year = _month.Year, Month = _month.Month });
         var historyTask = SummaryHandler.GetHistoryAsync(new GetMonthlyHistoryRequest { Year = _month.Year, Month = _month.Month, Months = 6 });
+        var billsTask = RecurrenceHandler.GetByMonthAsync(new GetRecurrencesByMonthRequest { Year = _month.Year, Month = _month.Month });
         var result = await summaryTask;
         var history = await historyTask;
+        var bills = await billsTask;
 
         _summary = result.IsSuccess ? result.Data : null;
         _error = result.Message;
-        // Se só o histórico falhar, o painel continua: o gráfico mostra o aviso no lugar dele
+        // Se só o histórico ou as contas falharem, o painel continua sem aquele pedaço
         _history = history.IsSuccess ? history.Data : null;
+        _bills = new MonthBills(bills.Data ?? [], Today);
         BuildCharts();
         _loading = false;
     }
+
+    // ---------- Contas do mês ----------
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    private MonthBills _bills = new([], DateOnly.FromDateTime(DateTime.Today));
+
+    // "Próxima: Aluguel, dia 10"
+    private string NextDueText()
+        => _bills.All.FirstOrDefault(x => !x.IsPaid && x.Type == ETransactionType.Expense) is { } next
+            ? $"Próxima: {next.Description}, dia {next.DueDate.Day}"
+            : string.Empty;
 
     // ---------- Gráficos ----------
 

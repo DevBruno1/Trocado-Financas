@@ -100,6 +100,11 @@ public class CategoryHandler(AppDbContext context) : ICategoryHandler
             return new Response<Category?>(null, StatusCodes.Status409Conflict,
                 "Esta categoria tem lançamentos e não pode ser excluída.");
 
+        // A mesma regra para as contas recorrentes (FK Restrict também)
+        if (await context.Recurrences.AnyAsync(x => x.CategoryId == category.Id))
+            return new Response<Category?>(null, StatusCodes.Status409Conflict,
+                "Esta categoria é usada por uma conta recorrente e não pode ser excluída.");
+
         context.Categories.Remove(category);
         await context.SaveChangesAsync();
 

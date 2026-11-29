@@ -1,0 +1,128 @@
+@using Trocado.Core.Requests.Recurrences
+@inject IRecurrenceHandler RecurrenceHandler
+
+@* Criar e editar conta recorrente. Usa o CreateRecurrenceRequest do Core (as mesmas regras da Api);
+   na edição, vira um UpdateRecurrenceRequest. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(IsEdit ? "Editar conta recorrente" : "Nova conta recorrente")</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <EditForm id="recurrence-form" Model="_model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+
+            <MudTextField @bind-Value="_model.Description" For="@(() => _model.Description)" Label="Descrição"
+                          Placeholder="Aluguel, internet, academia, salário..."
+                          Variant="Variant.Outlined" Immediate="true" Class="mb-5" />
+
+            <MudSelect T="long" @bind-Value="_model.CategoryId" For="@(() => _model.CategoryId)" Label="Categoria"
+                       Variant="Variant.Outlined" Class="mb-5"
+                       ToStringFunc="@(id => Categories.FirstOrDefault(c => c.Id == id)?.Name ?? string.Empty)">
+                @foreach (var category in Categories.OrderByDescending(c => c.Type == ETransactionType.Expense).ThenBy(c => c.Name))
+                {
+                    <MudSelectItem Value="category.Id">
+                        <div class="d-flex justify-space-between" style="width: 100%;">
+                            <span>@category.Name</span>
+                            <span class="mud-text-secondary">@(category.Type == ETransactionType.Income ? "Receita" : "Despesa")</span>
+                        </div>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <div class="d-flex gap-4 mb-5">
+                <MudNumericField T="decimal" @bind-Value="_model.Amount" For="@(() => _model.Amount)"
+                                 Label="Valor previsto" Adornment="Adornment.Start" AdornmentText="R$" Format="N2"
+                                 HideSpinButtons Variant="Variant.Outlined" Immediate="true"
+                                 HelperText="Pode mudar ao lançar." />
+                <MudNumericField T="int" @bind-Value="_model.DayOfMonth" For="@(() => _model.DayOfMonth)"
+                                 Label="Vence todo dia" Min="1" Max="31" Variant="Variant.Outlined" Immediate="true"
+                                 Style="max-width: 150px;" HelperText="31 = último dia." />
+            </div>
+
+            @* Só o mês importa: o DatePicker abre na lista de meses e fixa o dia 1 *@
+            <div class="d-flex gap-4">
+                <MudDatePicker @bind-Date="StartPicker" Label="A partir de" Variant="Variant.Outlined"
+                               OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" />
+                <MudDatePicker @bind-Date="EndPicker" Label="Até (opcional)" Variant="Variant.Outlined"
+                               OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Clearable="true"
+                               HelperText="Para parcelamentos." />
+            </div>
+            <ValidationMessage For="@(() => _model.StartMonth)" class="mud-error-text mud-typography-caption d-block ml-3" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="recurrence-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Salvando..." : "Salvar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public Recurrence? Recurrence { get; set; }  // null = criar
+    [Parameter] public List<Category> Categories { get; set; } = [];
+    [Parameter] public DateOnly DefaultStartMonth { get; set; } // o mês que está na tela
+
+    private bool IsEdit => Recurrence is not null;
+    private CreateRecurrenceRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    // O DatePicker trabalha com DateTime?; o request usa DateOnly?
+    private DateTime? StartPicker
+    {
+        get => _model.StartMonth?.ToDateTime(TimeOnly.MinValue);
+        set => _model.StartMonth = value is null ? null : DateOnly.FromDateTime(value.Value);
+    }
+
+    private DateTime? EndPicker
+    {
+        get => _model.EndMonth?.ToDateTime(TimeOnly.MinValue);
+        set => _model.EndMonth = value is null ? null : DateOnly.FromDateTime(value.Value);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _model = Recurrence is null
+            ? new CreateRecurrenceRequest { StartMonth = DefaultStartMonth }
+            : new CreateRecurrenceRequest
+            {
+                Description = Recurrence.Description, Amount = Recurrence.Amount, DayOfMonth = Recurrence.DayOfMonth,
+                CategoryId = Recurrence.CategoryId, StartMonth = Recurrence.StartMonth, EndMonth = Recurrence.EndMonth,
+            };
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = IsEdit
+            ? await RecurrenceHandler.UpdateAsync(new UpdateRecurrenceRequest
+            {
+                Id = Recurrence!.Id, Description = _model.Description, Amount = _model.Amount,
+                DayOfMonth = _model.DayOfMonth, CategoryId = _model.CategoryId,
+                StartMonth = _model.StartMonth, EndMonth = _model.EndMonth,
+            })
+            : await RecurrenceHandler.CreateAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            MudDialog.Close(DialogResult.Ok(result.Message));
+            return;
+        }
+
+        _error = result.Message; // ex.: "O mês final precisa ser igual ou depois do mês de início."
+        _busy = false;
+    }
+}

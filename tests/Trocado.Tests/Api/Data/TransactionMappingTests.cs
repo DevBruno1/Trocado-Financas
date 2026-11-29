@@ -58,9 +58,8 @@ public class TransactionMappingTests
     [Fact]
     public void Category_IsRequiredForeignKey_ThatRestrictsDelete()
     {
-        var foreignKey = TransactionEntity().GetForeignKeys().Single();
+        var foreignKey = TransactionEntity().GetForeignKeys().Single(fk => fk.PrincipalEntityType.ClrType == typeof(Category));
 
-        Assert.Equal(typeof(Category), foreignKey.PrincipalEntityType.ClrType);
         Assert.Equal(nameof(Transaction.CategoryId), foreignKey.Properties.Single().Name);
         Assert.True(foreignKey.IsRequired);
         // Apagar a categoria NÃO pode levar os lançamentos junto (o padrão do EF seria Cascade)
@@ -75,5 +74,25 @@ public class TransactionMappingTests
                 .SequenceEqual([nameof(Transaction.UserId), nameof(Transaction.Date)]));
 
         Assert.False(index.IsUnique); // dois lançamentos no mesmo dia são normais
+    }
+
+    [Fact]
+    public void Recurrence_IsOptionalForeignKey_ThatKeepsTheTransactionWhenDeleted()
+    {
+        var foreignKey = TransactionEntity().GetForeignKeys().Single(fk => fk.PrincipalEntityType.ClrType == typeof(Recurrence));
+
+        Assert.False(foreignKey.IsRequired); // lançamento comum não vem de recorrência
+        Assert.Equal(DeleteBehavior.SetNull, foreignKey.DeleteBehavior); // excluir a conta não apaga o histórico
+    }
+
+    [Fact]
+    public void RecurrenceAndMonth_AreUnique_OnlyWhenFilled()
+    {
+        var index = TransactionEntity().GetIndexes()
+            .Single(i => i.Properties.Select(p => p.Name)
+                .SequenceEqual([nameof(Transaction.RecurrenceId), nameof(Transaction.RecurrenceMonth)]));
+
+        Assert.True(index.IsUnique); // a mesma conta não é lançada duas vezes no mesmo mês
+        Assert.Equal("recurrence_id IS NOT NULL", index.GetFilter());
     }
 }
