@@ -209,6 +209,34 @@ public class SummaryHandlerTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task History_VariableExpense_LeavesOutWhatCameFromMonthlyBills()
+    {
+        var market = await SeedCategoryAsync("Mercado", ETransactionType.Expense);
+        var rent = await SeedCategoryAsync("Aluguel", ETransactionType.Expense);
+        var salary = await SeedCategoryAsync("Salário", ETransactionType.Income);
+        await SeedTransactionsAsync(market, (2026, 11, 3, 300m), (2026, 11, 20, 150m));
+        await SeedTransactionsAsync(rent, (2026, 11, 2, 400m)); // aluguel lançado na mão: é variável
+        await using (var context = db.CreateContext())
+        {
+            var month = new DateOnly(2026, 11, 1);
+            var rentBill = new Recurrence { Description = "Aluguel", Amount = 1500m, DayOfMonth = 10, CategoryId = rent.Id, StartMonth = month, UserId = _userId };
+            var salaryBill = new Recurrence { Description = "Salário", Amount = 5000m, DayOfMonth = 5, CategoryId = salary.Id, StartMonth = month, UserId = _userId };
+            context.Recurrences.AddRange(rentBill, salaryBill);
+            await context.SaveChangesAsync();
+            context.Transactions.AddRange(
+                new Transaction { Amount = 1500m, Date = new DateOnly(2026, 11, 10), CategoryId = rent.Id, UserId = _userId, RecurrenceId = rentBill.Id, RecurrenceMonth = month },
+                new Transaction { Amount = 5000m, Date = new DateOnly(2026, 11, 5), CategoryId = salary.Id, UserId = _userId, RecurrenceId = salaryBill.Id, RecurrenceMonth = month });
+            await context.SaveChangesAsync();
+        }
+
+        var november = Assert.Single((await GetHistoryAsync(2026, 11, months: 1)).Data!);
+
+        Assert.Equal(2350m, november.TotalExpense);   // tudo: 300 + 150 + 400 + 1500
+        Assert.Equal(850m, november.VariableExpense); // sem a conta do mês (1500)
+        Assert.Equal(5000m, november.TotalIncome);    // receita recorrente continua sendo receita
+    }
+
+    [Fact]
     public async Task History_IgnoresOtherUsersData()
     {
         var mine = await SeedCategoryAsync("Mercado", ETransactionType.Expense);

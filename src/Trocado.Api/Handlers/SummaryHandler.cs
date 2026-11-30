@@ -66,13 +66,13 @@ public class SummaryHandler(AppDbContext context) : ISummaryHandler
         var firstDay = lastMonth.AddMonths(-(request.Months - 1));
         var lastDay = lastMonth.AddMonths(1).AddDays(-1);
 
-        // Soma NO BANCO por (ano, mês, tipo): volta no máximo 2 linhas por mês, não os lançamentos.
-        // O filtro é pelo UserId do LANÇAMENTO (mesma regra do resumo do mês).
+        // Soma NO BANCO por (ano, mês, tipo, veio de conta do mês?): no máximo 4 linhas por mês,
+        // não os lançamentos. O filtro é pelo UserId do LANÇAMENTO (mesma regra do resumo do mês).
         var totals = await context.Transactions
             .AsNoTracking()
             .Where(x => x.UserId == request.UserId && x.Date >= firstDay && x.Date <= lastDay)
-            .GroupBy(x => new { x.Date.Year, x.Date.Month, x.Category.Type })
-            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Type, Total = g.Sum(x => x.Amount) })
+            .GroupBy(x => new { x.Date.Year, x.Date.Month, x.Category.Type, Recurring = x.RecurrenceId != null })
+            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Type, g.Key.Recurring, Total = g.Sum(x => x.Amount) })
             .ToListAsync();
 
         // Todos os meses do período, mesmo os sem lançamento: o gráfico precisa do "zero" no eixo,
@@ -85,6 +85,7 @@ public class SummaryHandler(AppDbContext context) : ISummaryHandler
                 Month = d.Month,
                 TotalIncome = totals.Where(t => t.Year == d.Year && t.Month == d.Month && t.Type == ETransactionType.Income).Sum(t => t.Total),
                 TotalExpense = totals.Where(t => t.Year == d.Year && t.Month == d.Month && t.Type == ETransactionType.Expense).Sum(t => t.Total),
+                VariableExpense = totals.Where(t => t.Year == d.Year && t.Month == d.Month && t.Type == ETransactionType.Expense && !t.Recurring).Sum(t => t.Total),
             })
             .ToList();
 

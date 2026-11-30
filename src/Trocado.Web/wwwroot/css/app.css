@@ -288,6 +288,35 @@ html[data-theme="dark"] body {
     fill: var(--mud-palette-text-secondary);
 }
 
+/* ---------- Previsão do fim do mês ---------- */
+
+/* A conta por trás do número: rótulo à esquerda, valor alinhado à direita */
+.forecast-lines {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+    display: grid;
+    gap: 6px;
+    font-size: .875rem;
+}
+
+    .forecast-lines > div {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+    }
+
+    .forecast-lines dt {
+        min-width: 0;
+    }
+
+    .forecast-lines dd {
+        margin: 0;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
 /* ---------- Contas do mês (checklist) ---------- */
 
 /* Data | descrição | valor + selo | ação. No celular, a ação desce para baixo do valor. */

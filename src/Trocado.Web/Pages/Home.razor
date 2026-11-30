@@ -52,7 +52,7 @@ else if (_summary.Categories.Count == 0)
 else
 {
     @* Os três números do mês *@
-    <MudGrid Spacing="4" Class="@(_bills.All.Count > 0 ? "mb-4" : "mb-10")">
+    <MudGrid Spacing="4" Class="@(_bills.All.Count > 0 || _forecast is not null ? "mb-4" : "mb-10")">
         <MudItem xs="12" sm="4">
             <MudPaper Outlined Class="pa-6">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Receitas</MudText>
@@ -72,6 +72,53 @@ else
             </MudPaper>
         </MudItem>
     </MudGrid>
+
+    @* Previsão do fim do mês: só no mês atual (dos meses passados, o saldo real já está acima) *@
+    @if (_forecast is { } forecast)
+    {
+        var negative = forecast.ProjectedBalance < 0;
+        <MudPaper Outlined Class="@($"pa-5 forecast-card {(_bills.All.Count > 0 ? "mb-4" : "mb-10")}")">
+            <div class="d-flex flex-wrap align-center justify-space-between gap-4">
+                <div class="d-flex align-center gap-4">
+                    <MudIcon Icon="@Icons.Material.Outlined.Insights" Color="@(negative ? Color.Error : Color.Primary)" />
+                    <div>
+                        <MudText Style="font-weight: 600;">Previsão para o fim do mês</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@BasisText(forecast)</MudText>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="figure @(negative ? "mud-error-text" : "mud-success-text")">@Money.Format(forecast.ProjectedBalance)</div>
+                    @* O alerta também em TEXTO: quem não distingue o vermelho precisa saber igual *@
+                    <MudText Typo="Typo.caption" Class="@(negative ? "mud-error-text" : "mud-text-secondary")">
+                        @(negative ? "Nesse ritmo, vai faltar dinheiro" : "Nesse ritmo, sobra esse valor")
+                    </MudText>
+                </div>
+            </div>
+            <dl class="forecast-lines mt-4">
+                <div><dt>Saldo do mês até agora</dt><dd>@Money.Format(forecast.CurrentBalance)</dd></div>
+                @if (forecast.PendingIncome > 0)
+                {
+                    <div><dt>Receitas a receber</dt><dd class="mud-success-text">+ @Money.Format(forecast.PendingIncome)</dd></div>
+                }
+                @if (forecast.PendingExpenses > 0)
+                {
+                    <div><dt>Contas do mês a pagar</dt><dd>− @Money.Format(forecast.PendingExpenses)</dd></div>
+                }
+                @if (forecast.RemainingDays > 0)
+                {
+                    <div>
+                        <dt>
+                            Gastos do dia a dia
+                            <span class="mud-text-secondary">
+                                (~@Money.Format(forecast.DailyVariableAverage)/dia × @forecast.RemainingDays @(forecast.RemainingDays == 1 ? "dia" : "dias"))
+                            </span>
+                        </dt>
+                        <dd>− @Money.Format(forecast.ProjectedVariableExpenses)</dd>
+                    </div>
+                }
+            </dl>
+        </MudPaper>
+    }
 
     @* Contas recorrentes do mês: só aparece para quem cadastrou alguma *@
     @if (_bills.All.Count > 0)
@@ -274,6 +321,7 @@ else
         // Se só o histórico ou as contas falharem, o painel continua sem aquele pedaço
         _history = history.IsSuccess ? history.Data : null;
         _bills = new MonthBills(bills.Data ?? [], Today);
+        _forecast = _summary is null ? null : MonthForecast.Build(_summary, _bills, _history, Today);
         BuildCharts();
         _loading = false;
     }
@@ -288,6 +336,18 @@ else
         => _bills.All.FirstOrDefault(x => !x.IsPaid && x.Type == ETransactionType.Expense) is { } next
             ? $"Próxima: {next.Description}, dia {next.DueDate.Day}"
             : string.Empty;
+
+    // ---------- Previsão do fim do mês ----------
+
+    private MonthForecast? _forecast;
+
+    private static string BasisText(MonthForecast forecast) => forecast.Basis switch
+    {
+        ForecastBasis.History when forecast.BasisMonths == 1 => "Pela média de gastos do mês passado",
+        ForecastBasis.History => $"Pela média de gastos dos últimos {forecast.BasisMonths} meses",
+        _ when forecast.IsRough => "Pelos gastos deste mês. Com poucos dias, ainda é uma estimativa solta",
+        _ => "Pelo ritmo de gastos deste mês",
+    };
 
     // ---------- Gráficos ----------
 
