@@ -2,12 +2,13 @@
 
 **Suas finanças, com clareza.** Um app de finanças pessoais feito em .NET 10 e Blazor, no ar e de graça.
 
-🔗 **https://trocado.pages.dev**
+🔗 **https://trocado.pages.dev** · 🟢 [Status da Api](https://stats.uptimerobot.com/LfsR1cafju)
 
 ![Painel do mês no tema escuro](docs/images/01-painel-escuro.jpg)
 
-> A Api roda no plano grátis do Render, que "dorme" sem uso. No primeiro acesso, o site mostra
-> "Acordando o servidor..." por cerca de 1 minuto. Depois disso, fica rápido.
+> A Api roda no plano grátis do Render, que "dorme" sem uso. Um monitor do UptimeRobot chama o
+> `/health` a cada 5 minutos para mantê-la acordada, e a [página de status](https://stats.uptimerobot.com/LfsR1cafju)
+> mostra o histórico. Se mesmo assim ela estiver dormindo, o site mostra "Acordando o servidor..." por cerca de 1 minuto.
 
 ## O que dá para fazer
 
