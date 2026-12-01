@@ -27,6 +27,22 @@
             if (dark) document.documentElement.setAttribute("data-theme", "dark");
         })();
     </script>
+    <script>
+        // Acorda a Api JÁ, em paralelo ao download do Blazor (alguns MB): se ela estiver dormindo
+        // no Render, os segundos do download contam a favor, e não somam à espera de ~1 min.
+        // O endereço vem do mesmo arquivo que o Blazor lê (no deploy, o appsettings.Production.json).
+        // "no-cors": a resposta não importa, só a chamada chegar; erro aqui nunca quebra o site.
+        (function () {
+            var local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+            fetch(local ? "appsettings.json" : "appsettings.Production.json")
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (config) {
+                    if (config && config.ApiBaseUrl)
+                        fetch(config.ApiBaseUrl + "health", { mode: "no-cors", cache: "no-store" });
+                })
+                .catch(function () { });
+        })();
+    </script>
     <script type="importmap"></script>
 </head>
 

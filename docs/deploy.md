@@ -14,7 +14,8 @@ GitHub (push na main)
    │
    └──► Cloudflare Pages ... Blazor          https://trocado.pages.dev
 
-   + tarefa agendada (a cada 2 dias) chama o /health: o Supabase não pausa
+   + UptimeRobot chama o /health a cada 5 min: a Api não dorme e o Supabase não pausa
+   + tarefa agendada (a cada 2 dias) chama o /health: reserva, caso o monitor pare
    + e-mail de confirmação de cadastro sai por SMTP (Brevo)
 ```
 
@@ -25,7 +26,8 @@ GitHub (push na main)
 
 | Serviço | O porém | Como o Trocado lida |
 |---|---|---|
-| **Render** | A Api "dorme" depois de ~15 min sem uso e leva ~1 min para acordar | O site mostra "Acordando o servidor..." em vez de parecer travado |
+| **Render** | A Api "dorme" depois de ~15 min sem uso e leva ~1 min para acordar | Um monitor externo chama o `/health` a cada 5 min (passo 7). Se ela dormir mesmo assim, o site começa a acordá-la no instante em que a página abre e mostra "Acordando o servidor..." em vez de parecer travado |
+| **Render** | 750 horas grátis por mês, somando **todos** os serviços grátis da conta | A Api ligada o mês todo gasta ~744 h: cabe só se ela for o único serviço grátis |
 | **Supabase** | Pausa o projeto depois de 1 semana sem uso | A tarefa `keep-alive.yml` chama o `/health` (que consulta o banco) a cada 2 dias |
 | **Supabase** | Sem backup no plano grátis | Para portfólio, aceitável. Com dados reais, considere o plano pago |
 | **Brevo** | 300 e-mails por dia e rodapé "Sent with Brevo" | Sobra para confirmações de cadastro |
@@ -170,6 +172,24 @@ e publica o site no Cloudflare. Daí em diante, todo push na `main` faz isso soz
 1. `https://<sua-api>.onrender.com/health` → `Healthy`
 2. Abra o site, crie uma conta, confirme pelo e-mail (veja o spam), faça um lançamento e baixe o relatório.
 3. **Actions → Keep alive → Run workflow** → deve terminar verde.
+
+---
+
+## 7. Api sempre acordada: UptimeRobot
+
+A tarefa agendada do GitHub não serve para isso: o agendamento dela atrasa com frequência
+(às vezes 15–30 min), justamente o tempo que o Render leva para pôr a Api para dormir.
+
+1. Crie uma conta grátis em [uptimerobot.com](https://uptimerobot.com).
+2. **New monitor**:
+   - Tipo: **HTTP(s)**
+   - Nome: `Trocado Api`
+   - URL: `https://<sua-api>.onrender.com/health`
+   - Intervalo: **5 minutes** (o menor do plano grátis)
+3. Em **alert contacts**, deixe o seu e-mail: você fica sabendo se a Api ou o banco caírem.
+4. Opcional: **Status pages → New** cria uma página pública de status, boa para pôr no README.
+
+Para voltar a deixar a Api dormir (por exemplo, para economizar horas do Render), é só pausar o monitor.
 
 ---
 
