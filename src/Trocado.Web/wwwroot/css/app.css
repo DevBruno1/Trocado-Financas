@@ -390,3 +390,8 @@ html[data-theme="dark"] body {
         justify-content: flex-start;
     }
 }
+
+/* Minha conta: o cartão de excluir conta se destaca pela borda, sem gritar */
+.danger-zone {
+    border-color: var(--mud-palette-error) !important;
+}

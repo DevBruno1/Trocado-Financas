@@ -1,8 +1,10 @@
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Trocado.Api.Auth;
+using Trocado.Api.Data;
 using Trocado.Api.Data.Identity;
 using Trocado.Api.Email;
 using Trocado.Core.Handlers;
@@ -15,6 +17,7 @@ namespace Trocado.Api.Handlers;
 // UserManager: a peça do Identity que cria usuário, guarda a senha com hash (nunca o texto),
 // confere a senha, controla o bloqueio por tentativas erradas e gera o token de confirmação.
 public class AccountHandler(
+    AppDbContext db,
     UserManager<User> userManager,
     TokenService tokenService,
     RefreshTokenService refreshTokens,
@@ -225,6 +228,50 @@ public class AccountHandler(
         // Token desconhecido ou já revogado: nada a fazer, e a resposta é a mesma
         await refreshTokens.RevokeSessionAsync(request.RefreshToken);
         return new Response<object?>(null, StatusCodes.Status200OK, "Você saiu da sua conta.");
+    }
+
+    public async Task<Response<object?>> DeleteAsync(DeleteAccountRequest request)
+    {
+        // Token válido de um usuário que já não existe (excluído em outro aparelho há pouco)
+        var user = await userManager.FindByIdAsync(request.UserId.ToString());
+        if (user is null)
+            return new Response<object?>(null, StatusCodes.Status404NotFound, "Conta não encontrada.");
+
+        // As mesmas proteções do login: com o bloqueio, um token roubado não vira um jeito de
+        // chutar a senha à vontade (e o rate limiting do grupo freia a velocidade dos chutes)
+        if (await userManager.IsLockedOutAsync(user))
+            return new Response<object?>(null, StatusCodes.Status400BadRequest,
+                "Muitas tentativas com a senha errada. Tente de novo em 15 minutos.");
+
+        if (!await userManager.CheckPasswordAsync(user, request.Password))
+        {
+            await userManager.AccessFailedAsync(user);
+            return new Response<object?>(null, StatusCodes.Status400BadRequest, "Senha incorreta.");
+        }
+
+        // Os dados não têm chave estrangeira para o usuário (o UserId é só um Guid, desde antes do
+        // Identity existir), então o banco não apaga nada em cascata a partir dele: apagamos tabela
+        // por tabela, na ordem das dependências, e tudo numa transação só. Se qualquer passo
+        // falhar, nada é apagado: nunca sobra "meia conta".
+        // ExecuteDeleteAsync = um DELETE ... WHERE direto no banco, sem carregar nada na memória.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        await db.Transactions.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();   // apontam para categoria e conta do mês
+        await db.Recurrences.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();    // apontam para categoria
+        await db.Goals.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();          // os aportes vão junto (cascade)
+        await db.Categories.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
+
+        // Por último o usuário: as sessões (refresh tokens) vão junto (cascade). O UserManager
+        // usa o MESMO DbContext, então este passo também está dentro da transação.
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(
+                $"Falha ao excluir o usuário {user.Id}: {string.Join(" ", result.Errors.Select(e => e.Code))}");
+
+        await transaction.CommitAsync();
+
+        logger.LogInformation("Conta {UserId} excluída a pedido do usuário", user.Id);
+        return new Response<object?>(null, StatusCodes.Status200OK, "Sua conta e todos os seus dados foram excluídos.");
     }
 
     // Login novo = sessão nova: o access token (15 min) + um refresh token de uma família nova

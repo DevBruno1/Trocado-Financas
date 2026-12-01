@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Trocado.Api.Auth;
 using Trocado.Core.Handlers;
 using Trocado.Core.Requests.Account;
@@ -85,6 +86,35 @@ public static class AccountEndpoints
             .WithSummary("Revoga a sessão do refresh token informado.")
             .WithDescription("Responde 200 sempre, mesmo para token desconhecido ou já revogado. Outros aparelhos continuam logados.")
             .Produces<Response<object?>>(StatusCodes.Status200OK);
+
+        // Grupo SEPARADO, com token: o grupo acima é AllowAnonymous, e misturar um endpoint
+        // protegido dentro dele dependeria da ordem em que o ASP.NET lê os dois atributos.
+        // O rate limiting continua: aqui também se digita senha.
+        var authenticated = app.MapGroup("v1/account")
+            .WithTags("Account")
+            .RequireAuthorization()
+            .RequireRateLimiting(AuthSetup.AuthRateLimitPolicy);
+
+        // POST, e não DELETE: o pedido leva a senha no corpo, e corpo em DELETE é mal suportado
+        // (a especificação do HTTP não define o que ele significa, e proxies podem descartá-lo).
+        authenticated.MapPost("/delete", DeleteAsync)
+            .WithName("Account: Delete")
+            .WithSummary("Exclui a conta e todos os dados dela (pede a senha de novo).")
+            .WithDescription(
+                "Apaga lançamentos, contas do mês, metas, categorias e sessões, numa transação só. " +
+                "Retorna 400 se a senha estiver errada (5 erros seguidos bloqueiam por 15 minutos, como no login). " +
+                "Não tem volta.")
+            .Produces<Response<object?>>(StatusCodes.Status200OK)
+            .Produces<Response<object?>>(StatusCodes.Status400BadRequest)
+            .Produces<Response<object?>>(StatusCodes.Status404NotFound)
+            .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+    }
+
+    private static async Task<IResult> DeleteAsync(IAccountHandler handler, ClaimsPrincipal user, DeleteAccountRequest request)
+    {
+        request.UserId = user.GetUserId(); // o dono vem do token, nunca do corpo
+        var result = await handler.DeleteAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
     private static async Task<IResult> RefreshAsync(IAccountHandler handler, RefreshTokenRequest request)

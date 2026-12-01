@@ -1,0 +1,83 @@
+@page "/conta"
+@using Trocado.Core.Requests.Account
+@inject IAccountHandler AccountHandler
+@inject JwtAuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Minha conta · Trocado</PageTitle>
+
+<div class="mb-10">
+    <MudText Class="eyebrow mb-2">Conta</MudText>
+    <MudText Typo="Typo.h2" HtmlTag="h1">Minha conta</MudText>
+</div>
+
+<MudPaper Outlined Class="pa-6 mb-6">
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Seus dados</MudText>
+    <MudText Class="mud-text-secondary">Você entra com <strong>@_email</strong>.</MudText>
+</MudPaper>
+
+<MudPaper Outlined Class="pa-6 danger-zone">
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Excluir conta</MudText>
+    <MudText Class="mb-2">
+        Apaga a sua conta e <strong>tudo</strong> o que está nela: lançamentos, contas do mês, metas e categorias.
+        Não tem como desfazer.
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
+        Quer guardar uma cópia antes? No painel, baixe o relatório em CSV ou PDF dos meses que quiser manter.
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @* Pede a senha de novo: o token prova que o aparelho está logado, não que é você na frente dele *@
+    <EditForm Model="_model" OnValidSubmit="DeleteAsync">
+        <DataAnnotationsValidator />
+
+        <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Sua senha, para confirmar"
+                      InputType="InputType.Password" Variant="Variant.Outlined" Immediate="true" Class="mb-4"
+                      autocomplete="current-password" Style="max-width: 420px;" />
+
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Error"
+                   StartIcon="@Icons.Material.Outlined.DeleteForever" Disabled="_busy">
+            @(_busy ? "Excluindo..." : "Excluir minha conta")
+        </MudButton>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
+    private readonly DeleteAccountRequest _model = new();
+    private string? _email;
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+        => _email = (await AuthenticationState).User.Identity?.Name;
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        var result = await AccountHandler.DeleteAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            // Os tokens já não valem nada na Api (as sessões foram apagadas junto): só limpa o
+            // navegador. O AuthorizeRouteView percebe e manda para o login.
+            Snackbar.Add(result.Message ?? "Sua conta foi excluída.", Severity.Success);
+            await AuthState.EndSessionAsync();
+            Navigation.NavigateTo("/login", replace: true); // sem o ?returnUrl=/conta: a conta não existe mais
+            return;
+        }
+
+        // "Senha incorreta.", "Muitas tentativas..." etc. O campo NÃO é limpo: limpar dispara a
+        // validação ("Informe a sua senha.") e a pessoa veria dois erros para um problema só.
+        _error = result.Message;
+        _busy = false;
+    }
+}

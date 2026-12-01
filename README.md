@@ -21,6 +21,7 @@
 - **Relatório mensal** para baixar em **PDF** ou **CSV** (abre direto no Excel em português)
 - **Conta com confirmação de e-mail**: só entra quem confirmou
 - **Esqueci minha senha**: link por e-mail que vale 1 hora e funciona uma vez só
+- **Excluir a conta**: apaga a conta e todos os dados dela de uma vez (pede a senha de novo, como o GitHub e o Google)
 - **Sessão que se renova sozinha**: access token de 15 minutos + refresh token com rotação e detecção de reuso; sair ou trocar a senha encerra as sessões na Api
 - **Tema claro e escuro**, seguindo o sistema ou a escolha do usuário
 - Layout que funciona no celular
@@ -97,7 +98,7 @@ Os e-mails (confirmação e nova senha) não saem da sua máquina: aparecem em *
 dotnet test
 ```
 
-São **529 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **539 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 

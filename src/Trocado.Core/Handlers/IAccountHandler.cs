@@ -29,4 +29,8 @@ public interface IAccountHandler
 
     // Sair: revoga a sessão deste refresh token na Api. Sempre 200 (sair nunca "falha" para a tela).
     Task<Response<object?>> LogoutAsync(RefreshTokenRequest request);
+
+    // Apaga a conta e TODOS os dados dela (lançamentos, contas do mês, metas, categorias, sessões).
+    // Pede a senha de novo. Senha errada = 400 (e não 401: 401 faria o Blazor achar que a sessão caiu).
+    Task<Response<object?>> DeleteAsync(DeleteAccountRequest request);
 }

@@ -32,4 +32,7 @@ public class AccountHandler(ApiClient api) : IAccountHandler
 
     public Task<Response<object?>> LogoutAsync(RefreshTokenRequest request)
         => api.PostAsync<object?>("v1/account/logout", request);
+
+    public Task<Response<object?>> DeleteAsync(DeleteAccountRequest request)
+        => api.PostAsync<object?>("v1/account/delete", request);
 }

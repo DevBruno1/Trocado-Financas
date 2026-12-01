@@ -57,6 +57,25 @@ public class WebCategoryHandlerTests
     }
 }
 
+public class WebAccountHandlerTests
+{
+    [Fact]
+    public async Task DeleteAccount_PostsOnlyThePassword_NeverTheUserId()
+    {
+        var api = new RecordingApi();
+
+        await new AccountHandler(api.Client()).DeleteAsync(new Trocado.Core.Requests.Account.DeleteAccountRequest
+        {
+            Password = "minha-senha-1", UserId = Guid.NewGuid(),
+        });
+
+        Assert.Equal(HttpMethod.Post, api.Request!.Method);
+        Assert.Equal("/v1/account/delete", api.Request.RequestUri!.AbsolutePath);
+        Assert.Contains("minha-senha-1", api.Body!);
+        Assert.DoesNotContain("userId", api.Body!, StringComparison.OrdinalIgnoreCase); // o dono vem do token
+    }
+}
+
 public class WebTransactionHandlerTests
 {
     [Fact]
