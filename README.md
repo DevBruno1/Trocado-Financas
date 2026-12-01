@@ -22,6 +22,7 @@
 - **Conta com confirmação de e-mail**: só entra quem confirmou
 - **Esqueci minha senha**: link por e-mail que vale 1 hora e funciona uma vez só
 - **Excluir a conta**: apaga a conta e todos os dados dela de uma vez (pede a senha de novo, como o GitHub e o Google)
+- **Privacidade às claras**: uma página em linguagem simples com o que fica guardado, onde (e em qual país) e quem pode ver
 - **Sessão que se renova sozinha**: access token de 15 minutos + refresh token com rotação e detecção de reuso; sair ou trocar a senha encerra as sessões na Api
 - **Tema claro e escuro**, seguindo o sistema ou a escolha do usuário
 - Layout que funciona no celular

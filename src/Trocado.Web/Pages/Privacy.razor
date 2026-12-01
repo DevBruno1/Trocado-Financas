@@ -1,0 +1,102 @@
+@page "/privacidade"
+@layout DocumentLayout
+@attribute [AllowAnonymous]
+
+@* Escrita para ser lida por quem não é da área: o que fica guardado, onde, quem vê e como apagar.
+   Se mudar algum provedor (banco, hospedagem, e-mail), esta página precisa mudar junto. *@
+
+<PageTitle>Privacidade · Trocado</PageTitle>
+
+<MudText Class="eyebrow mb-2">Seus dados</MudText>
+<MudText Typo="Typo.h3" HtmlTag="h1" Class="mb-2">Privacidade</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Atualizado em 1 de dezembro de 2026.</MudText>
+
+<MudText Class="mb-4">
+    O Trocado existe para ajudar você a organizar o seu dinheiro: saber para onde ele vai, não esquecer as
+    contas do mês e chegar ao fim do mês sem susto. Para isso, ele precisa guardar informações sobre as suas
+    finanças, e você merece saber exatamente quais, onde e quem pode vê-las.
+</MudText>
+
+<MudAlert Severity="Severity.Info" Class="mb-8">
+    O Trocado é <b>gratuito, sem anúncios</b> e criado e mantido por um desenvolvedor independente. Como em
+    qualquer serviço online, vale a pena baixar de vez em quando o relatório dos meses que são importantes
+    para você.
+</MudAlert>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">O que fica guardado</MudText>
+<ul class="mb-6">
+    <li>O seu <b>e-mail</b>, para você entrar e receber os links de confirmação e de nova senha.</li>
+    <li>A sua <b>senha, embaralhada</b> (um <i>hash</i>): nem eu consigo ver qual é.</li>
+    <li>O que <b>você cadastra</b>: lançamentos, contas do mês, categorias, orçamentos e metas.</li>
+    <li>As suas <b>sessões</b> (de quando é cada login e até quando vale), para manter você conectado.</li>
+</ul>
+<MudText Class="mb-8">
+    Não pedimos nome, CPF, telefone, dados de banco ou de cartão. O Trocado <b>não se conecta à sua conta
+    bancária</b>: só existe o que você digitar.
+</MudText>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">O que não fazemos</MudText>
+<MudText Class="mb-8">
+    Não vendemos nem compartilhamos os seus dados, não mostramos anúncios e não usamos ferramentas de
+    rastreamento ou de análise de comportamento (como o Google Analytics).
+</MudText>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Onde os dados ficam</MudText>
+<MudText Class="mb-2">O Trocado usa serviços de terceiros, todos com conexão criptografada (HTTPS):</MudText>
+<ul class="mb-2">
+    <li><b>Supabase</b>: o banco de dados, com os seus cadastros. Fica nos Estados Unidos (Virgínia).</li>
+    <li><b>Render</b>: o servidor que recebe os pedidos do site. Também nos Estados Unidos.</li>
+    <li><b>Cloudflare</b>: entrega as páginas do site.</li>
+    <li><b>Brevo</b>: envia os e-mails de confirmação e de nova senha (recebe o seu e-mail para isso).</li>
+    <li><b>Google Fonts</b>: as fontes do site. O seu navegador as baixa do Google.</li>
+</ul>
+<MudText Class="mb-8">
+    Como em quase todo site, esses serviços registram dados técnicos de acesso, como o endereço IP e o
+    horário, e os guardam por pouco tempo.
+</MudText>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">No seu navegador</MudText>
+<MudText Class="mb-8">
+    O site guarda no seu navegador (no <i>localStorage</i>) só o necessário: as chaves da sua sessão,
+    para você não precisar entrar toda vez, e a escolha entre tema claro e escuro. Não usamos cookies.
+    Ao clicar em "Sair", as chaves da sessão são apagadas.
+</MudText>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Quem vê os seus dados</MudText>
+<MudText Class="mb-8">
+    Pelo site, só você: cada pessoa vê apenas o que é dela. Como administrador do banco de dados, eu
+    tenho acesso técnico a ele, mas não consulto os seus cadastros, a não ser para resolver um problema
+    que você mesmo me pedir.
+</MudText>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Seus direitos</MudText>
+<ul class="mb-8">
+    <li>
+        <b>Apagar tudo:</b> em <MudLink Href="/conta" Underline="Underline.Always">Minha conta</MudLink>,
+        "Excluir conta" apaga na hora a conta e todos os dados dela. Cópias de segurança dos provedores
+        podem guardar os dados por alguns dias, até serem substituídas.
+    </li>
+    <li><b>Levar uma cópia:</b> no painel, baixe o relatório de cada mês em CSV (abre no Excel) ou em PDF.</li>
+    <li>
+        <b>Dúvidas, correções e outros pedidos</b> sobre os seus dados (como prevê a LGPD):
+        <MudLink Href="mailto:brbbastos7@gmail.com" Underline="Underline.Always">brbbastos7@gmail.com</MudLink>.
+    </li>
+</ul>
+
+<MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Se o projeto mudar</MudText>
+<MudText Class="mb-8">
+    Se esta página mudar de forma importante, ou se o Trocado for sair do ar, você será avisado por
+    e-mail com antecedência, com tempo para baixar os seus relatórios.
+</MudText>
+
+<MudDivider Class="mb-6" />
+<AuthorizeView>
+    <Authorized>
+        <MudLink Href="/" Underline="Underline.Always">Voltar para o painel</MudLink>
+    </Authorized>
+    <NotAuthorized>
+        <MudLink Href="/cadastro" Underline="Underline.Always">Criar conta</MudLink>
+        <span class="mud-text-secondary mx-2">·</span>
+        <MudLink Href="/login" Underline="Underline.Always">Entrar</MudLink>
+    </NotAuthorized>
+</AuthorizeView>

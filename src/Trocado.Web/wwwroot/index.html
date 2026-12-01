@@ -37,8 +37,9 @@
             fetch(local ? "appsettings.json" : "appsettings.Production.json")
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (config) {
+                    // "return": sem ele, a falha deste fetch (Api fora do ar) escapa do .catch abaixo
                     if (config && config.ApiBaseUrl)
-                        fetch(config.ApiBaseUrl + "health", { mode: "no-cors", cache: "no-store" });
+                        return fetch(config.ApiBaseUrl + "health", { mode: "no-cors", cache: "no-store" });
                 })
                 .catch(function () { });
         })();

@@ -395,3 +395,13 @@ html[data-theme="dark"] body {
 .danger-zone {
     border-color: var(--mud-palette-error) !important;
 }
+
+/* Páginas de texto (privacidade): listas com respiro para leitura */
+.document ul {
+    padding-left: 1.25rem;
+}
+
+.document li {
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+}

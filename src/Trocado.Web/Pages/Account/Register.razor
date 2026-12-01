@@ -28,7 +28,13 @@
 else
 {
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Criar conta</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Leva menos de um minuto.</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">Leva menos de um minuto.</MudText>
+
+    @* Confiança ANTES do cadastro: o que a pessoa ganha e o que acontece com os dados dela *@
+    <MudAlert Severity="Severity.Info" Dense Class="mb-6">
+        Gratuito, sem anúncios e sem vender os seus dados. Veja
+        <MudLink Href="/privacidade" Underline="Underline.Always">como eles são tratados</MudLink>.
+    </MudAlert>
 
     @if (_error is not null)
     {
