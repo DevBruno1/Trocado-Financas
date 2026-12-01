@@ -67,6 +67,8 @@ Navegador (Blazor) ──HTTPS + JWT──► Api (Render, Docker) ──► Pos
 - **O usuário vem sempre do token, nunca do corpo da requisição.** Pedir um recurso de outro usuário devolve 404, e não 403, para não revelar que ele existe.
 - **Dinheiro é arredondado como as pessoas esperam.** O `Math.Round` do .NET usa, por padrão, o arredondamento bancário (106,25 → 106,2). Aqui usamos `MidpointRounding.AwayFromZero`.
 - **Os links de e-mail sobrevivem a reinícios.** As chaves que assinam esses links ficam no banco, e não no disco do container, que o Render apaga a cada deploy.
+- **Content-Security-Policy de verdade.** O token fica no navegador, então um script injetado (XSS) poderia roubá-lo. A CSP só deixa rodar os arquivos do próprio site e os 3 scripts inline do `index.html`, liberados pelo **hash** (calculado no deploy, porque o .NET gera um deles a cada build), e só deixa chamar a Api.
+- **Acessível:** nota 100 de acessibilidade no Lighthouse em todas as telas (títulos em ordem, contraste AA, barras de progresso com nome, links que não dependem só da cor).
 - **CSV seguro para o Excel:** separador `;`, BOM e proteção contra *CSV injection* (célula começando com `=`).
 
 ## Rodando na sua máquina

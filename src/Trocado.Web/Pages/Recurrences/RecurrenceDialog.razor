@@ -5,7 +5,7 @@
    na edição, vira um UpdateRecurrenceRequest. *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsEdit ? "Editar conta recorrente" : "Nova conta recorrente")</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsEdit ? "Editar conta recorrente" : "Nova conta recorrente")</MudText>
     </TitleContent>
     <DialogContent>
         @if (_error is not null)

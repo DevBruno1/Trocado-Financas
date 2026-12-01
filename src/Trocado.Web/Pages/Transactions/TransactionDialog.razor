@@ -5,7 +5,7 @@
    (valor > 0, data obrigatória, categoria escolhida); na edição, vira um UpdateTransactionRequest. *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsEdit ? "Editar lançamento" : "Novo lançamento")</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsEdit ? "Editar lançamento" : "Novo lançamento")</MudText>
     </TitleContent>
     <DialogContent>
         @if (_error is not null)

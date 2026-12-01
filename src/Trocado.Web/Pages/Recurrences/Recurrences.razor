@@ -14,7 +14,7 @@
 <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-8">
     <div>
         <MudText Class="eyebrow mb-2">Dinheiro</MudText>
-        <MudText Typo="Typo.h2">Contas do mês</MudText>
+        <MudText Typo="Typo.h2" HtmlTag="h1">Contas do mês</MudText>
     </div>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                OnClick="() => OpenRecurrenceDialogAsync(null)" Disabled="_categories.Count == 0">Nova conta recorrente</MudButton>
@@ -26,7 +26,7 @@
 
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate Color="Color.Primary" />
+    <MudProgressLinear Indeterminate Color="Color.Primary" aria-label="Carregando" />
 }
 else if (_error is not null)
 {
@@ -35,7 +35,7 @@ else if (_error is not null)
 else if (_categories.Count == 0)
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
-        <MudText Typo="Typo.h4" Class="mb-2">Antes, uma categoria</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Antes, uma categoria</MudText>
         <MudText Class="mud-text-secondary mb-6" Align="Align.Center">Toda conta recorrente pertence a uma categoria, como Moradia ou Assinaturas.</MudText>
         <MudButton Href="/categorias" Variant="Variant.Filled" Color="Color.Primary">Criar categorias</MudButton>
     </MudPaper>
@@ -44,7 +44,7 @@ else if (_recurrences.Count == 0)
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
         <MudIcon Icon="@Icons.Material.Outlined.EventRepeat" Color="Color.Primary" Style="font-size: 3rem;" Class="mb-4" />
-        <MudText Typo="Typo.h4" Class="mb-2">Cadastre uma vez, acompanhe todo mês</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Cadastre uma vez, acompanhe todo mês</MudText>
         <MudText Class="mud-text-secondary mb-6" Align="Align.Center" Style="max-width: 480px;">
             Aluguel, internet, assinaturas, salário: o que se repete todo mês aparece aqui como um checklist,
             com o vencimento. Ao pagar, é só lançar.
@@ -80,7 +80,7 @@ else
     </MudGrid>
 
     @* O checklist *@
-    <MudText Typo="Typo.h6" Class="mb-3">@_month.Title</MudText>
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">@_month.Title</MudText>
     <MudPaper Outlined Class="mb-10">
         @if (_bills.All.Count == 0)
         {
@@ -138,7 +138,7 @@ else
     </MudPaper>
 
     @* O cadastro *@
-    <MudText Typo="Typo.h6" Class="mb-3">Suas contas recorrentes</MudText>
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">Suas contas recorrentes</MudText>
     <MudPaper Outlined>
         @for (var i = 0; i < _recurrences.Count; i++)
         {

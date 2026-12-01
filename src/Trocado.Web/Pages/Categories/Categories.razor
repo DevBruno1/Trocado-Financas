@@ -9,7 +9,7 @@
 <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
     <div>
         <MudText Class="eyebrow mb-2">Organização</MudText>
-        <MudText Typo="Typo.h2">Categorias</MudText>
+        <MudText Typo="Typo.h2" HtmlTag="h1">Categorias</MudText>
     </div>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                OnClick="() => OpenDialogAsync(null)">Nova categoria</MudButton>
@@ -17,7 +17,7 @@
 
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate Color="Color.Primary" />
+    <MudProgressLinear Indeterminate Color="Color.Primary" aria-label="Carregando" />
 }
 else if (_error is not null)
 {
@@ -26,7 +26,7 @@ else if (_error is not null)
 else if (_categories.Count == 0)
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
-        <MudText Typo="Typo.h4" Class="mb-2">Comece pelas categorias</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Comece pelas categorias</MudText>
         <MudText Class="mud-text-secondary mb-6" Align="Align.Center">
             Elas organizam seus lançamentos: Salário, Mercado, Aluguel...
         </MudText>
@@ -41,7 +41,7 @@ else
             var items = _categories.Where(c => c.Type == group.Type).ToList();
             <MudItem xs="12" md="6">
                 <div class="d-flex align-baseline justify-space-between mb-3">
-                    <MudText Typo="Typo.h6">@group.Title</MudText>
+                    <MudText Typo="Typo.h6" HtmlTag="h2">@group.Title</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@items.Count</MudText>
                 </div>
                 <MudPaper Outlined>

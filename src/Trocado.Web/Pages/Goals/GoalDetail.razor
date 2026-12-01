@@ -11,7 +11,7 @@
 
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate Color="Color.Primary" />
+    <MudProgressLinear Indeterminate Color="Color.Primary" aria-label="Carregando" />
 }
 else if (_goal is null)
 {
@@ -24,7 +24,7 @@ else
     <div class="d-flex flex-wrap align-start justify-space-between gap-4 mb-8">
         <div>
             <MudText Class="eyebrow mb-2">@(_goal.Deadline is { } d ? $"Prazo: {d:dd/MM/yyyy}" : "Sem prazo")</MudText>
-            <MudText Typo="Typo.h2">@_goal.Name</MudText>
+            <MudText Typo="Typo.h2" HtmlTag="h1">@_goal.Name</MudText>
         </div>
         <div class="d-flex gap-1">
             <MudIconButton Icon="@Icons.Material.Outlined.Edit" OnClick="EditAsync" aria-label="Editar meta" />
@@ -52,10 +52,10 @@ else
                            OnClick="() => ContributeAsync(EContributionType.Deposit)">Depositar</MudButton>
             </div>
         </div>
-        <MudProgressLinear Class="thin" Color="Color.Primary" Value="Progress.Bar(_goal.CurrentAmount, _goal.TargetAmount)" />
+        <MudProgressLinear Class="thin" Color="Color.Primary" Value="Progress.Bar(_goal.CurrentAmount, _goal.TargetAmount)" aria-label="@($"Progresso da meta {_goal.Name}")" />
     </MudPaper>
 
-    <MudText Typo="Typo.h6" Class="mb-3">Extrato</MudText>
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">Extrato</MudText>
     @if (_goal.Contributions.Count == 0)
     {
         <MudPaper Outlined Class="pa-6">

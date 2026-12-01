@@ -184,6 +184,12 @@ body {
     font-weight: 600;
     letter-spacing: .14em;
     text-transform: uppercase;
+    /* Latão mais escuro no tema claro: o #B08D57 da marca dá contraste 2,9:1 no papel, e texto
+       pequeno pede 4,5:1 (WCAG AA). Este dá 5:1. No escuro, o latão claro do tema já passa (8,7:1). */
+    color: #86652F;
+}
+
+html[data-theme="dark"] .eyebrow {
     color: var(--mud-palette-secondary);
 }
 

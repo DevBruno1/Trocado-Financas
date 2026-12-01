@@ -4,7 +4,7 @@
 @* Criar e editar meta, com o CreateGoalRequest do Core (na edição, vira UpdateGoalRequest) *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsEdit ? "Editar meta" : "Nova meta")</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsEdit ? "Editar meta" : "Nova meta")</MudText>
     </TitleContent>
     <DialogContent>
         @if (_error is not null)

@@ -11,7 +11,7 @@
 <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-8">
     <div>
         <MudText Class="eyebrow mb-2">Movimentação</MudText>
-        <MudText Typo="Typo.h2">Lançamentos</MudText>
+        <MudText Typo="Typo.h2" HtmlTag="h1">Lançamentos</MudText>
     </div>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                OnClick="() => OpenDialogAsync(null)" Disabled="_categories.Count == 0">Novo lançamento</MudButton>
@@ -24,7 +24,7 @@
 
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate Color="Color.Primary" />
+    <MudProgressLinear Indeterminate Color="Color.Primary" aria-label="Carregando" />
 }
 else if (_error is not null)
 {
@@ -33,7 +33,7 @@ else if (_error is not null)
 else if (_categories.Count == 0)
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
-        <MudText Typo="Typo.h4" Class="mb-2">Antes, uma categoria</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Antes, uma categoria</MudText>
         <MudText Class="mud-text-secondary mb-6" Align="Align.Center">Todo lançamento pertence a uma categoria, como Salário ou Mercado.</MudText>
         <MudButton Href="/categorias" Variant="Variant.Filled" Color="Color.Primary">Criar categorias</MudButton>
     </MudPaper>
@@ -41,7 +41,7 @@ else if (_categories.Count == 0)
 else if (_page.Data is not { Count: > 0 })
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
-        <MudText Typo="Typo.h4" Class="mb-2">Nada em @_month.Label</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Nada em @_month.Label</MudText>
         <MudText Class="mud-text-secondary mb-6">Nenhum lançamento neste mês.</MudText>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => OpenDialogAsync(null)">Lançar o primeiro</MudButton>
     </MudPaper>

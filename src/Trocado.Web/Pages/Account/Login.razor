@@ -8,7 +8,7 @@
 
 <PageTitle>Entrar · Trocado</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-1">Entrar</MudText>
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Entrar</MudText>
 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Bem-vindo de volta.</MudText>
 
 @if (_error is not null)
@@ -44,7 +44,7 @@
 </EditForm>
 
 <MudText Typo="Typo.body2" Align="Align.Center" Class="mt-6 mud-text-secondary">
-    Ainda não tem conta? <MudLink Href="/cadastro">Crie uma</MudLink>
+    Ainda não tem conta? <MudLink Href="/cadastro" Underline="Underline.Always">Crie uma</MudLink>
 </MudText>
 
 @code {

@@ -1,8 +1,23 @@
-# Cabeçalhos de segurança do site no Cloudflare Pages (vale para todas as rotas).
+# Cabeçalhos do site no Cloudflare Pages.
 # O redirecionamento de SPA (F5 em /metas não dar 404) o Cloudflare faz sozinho: sem um
 # 404.html no site, ele entende que é uma SPA e devolve o index.html para rotas desconhecidas.
+#
+# A Content-Security-Policy NÃO fica aqui: ela depende do hash dos scripts inline do index.html
+# publicado, e o deploy a acrescenta neste bloco (scripts/add-csp.mjs).
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Os arquivos do .NET têm o hash do conteúdo no nome (dotnet.s77fqrpxyt.wasm): se mudam, o nome
+# muda. Então podem ficar 1 ano no cache do navegador, e a 2ª visita não baixa nada de novo.
+# O index.html fica de fora (sem cache longo): é ele que aponta para os nomes novos.
+/_framework/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# O arquivo de idiomas (1,5 MB) vinha SEM compressão: o Cloudflare não comprime
+# application/octet-stream. O Blazor lê o arquivo como bytes, então o tipo não muda nada
+# para ele, e com application/wasm o Cloudflare passa a comprimir.
+/_framework/*.dat
+  Content-Type: application/wasm

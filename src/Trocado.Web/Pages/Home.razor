@@ -13,7 +13,7 @@
 <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
     <div>
         <MudText Class="eyebrow mb-2">Visão geral</MudText>
-        <MudText Typo="Typo.h2">Seu mês</MudText>
+        <MudText Typo="Typo.h2" HtmlTag="h1">Seu mês</MudText>
     </div>
     <div class="d-flex flex-wrap align-center gap-2">
         <MonthNavigator Month="_month" />
@@ -33,7 +33,7 @@
 
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate Color="Color.Primary" />
+    <MudProgressLinear Indeterminate Color="Color.Primary" aria-label="Carregando" />
 }
 else if (_summary is null)
 {
@@ -42,7 +42,7 @@ else if (_summary is null)
 else if (_summary.Categories.Count == 0)
 {
     <MudPaper Outlined Class="pa-10 d-flex flex-column align-center">
-        <MudText Typo="Typo.h4" Class="mb-2">Bem-vindo ao Trocado</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h2" Class="mb-2">Bem-vindo ao Trocado</MudText>
         <MudText Class="mud-text-secondary mb-6" Align="Align.Center">
             Comece criando suas categorias, como Salário, Mercado e Aluguel. Depois é só lançar.
         </MudText>
@@ -153,7 +153,7 @@ else
     @* Gráficos: para onde foi o dinheiro no mês e como os últimos 6 meses se comparam *@
     <MudGrid Spacing="6" Class="mb-10">
         <MudItem xs="12" md="5">
-            <MudText Typo="Typo.h6" Class="mb-3">Para onde foi</MudText>
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">Para onde foi</MudText>
             <MudPaper Outlined Class="pa-5 chart-card">
                 @if (_donutValues.Length == 0)
                 {
@@ -182,7 +182,7 @@ else
             </MudPaper>
         </MudItem>
         <MudItem xs="12" md="7">
-            <MudText Typo="Typo.h6" Class="mb-3">Últimos 6 meses</MudText>
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">Últimos 6 meses</MudText>
             <MudPaper Outlined Class="pa-5 chart-card">
                 @if (_history is null)
                 {
@@ -201,7 +201,7 @@ else
         @* Orçamento: despesas, já ordenadas pela Api (quem mais gastou primeiro) *@
         <MudItem xs="12" md="7">
             <div class="d-flex align-baseline justify-space-between mb-3">
-                <MudText Typo="Typo.h6">Orçamento</MudText>
+                <MudText Typo="Typo.h6" HtmlTag="h2">Orçamento</MudText>
                 <MudLink Href="@($"/lancamentos?mes={_month.QueryValue}")" Typo="Typo.body2">Ver lançamentos</MudLink>
             </div>
             <MudPaper Outlined>
@@ -229,7 +229,7 @@ else
                         </div>
                         @if (line.MonthlyLimit is { } monthlyLimit)
                         {
-                            <MudProgressLinear Class="thin mb-2" Value="Progress.Bar(line.Total, monthlyLimit)"
+                            <MudProgressLinear Class="thin mb-2" Value="Progress.Bar(line.Total, monthlyLimit)" aria-label="@($"Orçamento de {line.Name}")"
                                                Color="Progress.BudgetColor(line.Total, monthlyLimit)" />
                             <MudText Typo="Typo.caption" Class="@(line.IsOverLimit ? "mud-error-text" : "mud-text-secondary")">
                                 @RemainingText(line)
@@ -246,7 +246,7 @@ else
 
         @* Receitas do mês, por categoria *@
         <MudItem xs="12" md="5">
-            <MudText Typo="Typo.h6" Class="mb-3">De onde veio</MudText>
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">De onde veio</MudText>
             <MudPaper Outlined>
                 @if (Incomes.Count == 0)
                 {

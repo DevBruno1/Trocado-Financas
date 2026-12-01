@@ -224,7 +224,11 @@ Para voltar a deixar a Api dormir (por exemplo, para economizar horas do Render)
 - [x] Log do EF em Warning em produção (nada de SQL no log)
 - [x] Deploy só depois dos testes passarem
 - [x] Cabeçalhos de segurança no site; F5 em qualquer rota funciona
-- [x] Aviso "acordando o servidor" quando a Api está dormindo
+- [x] **Content-Security-Policy** sem `'unsafe-inline'` em script: o deploy calcula o hash dos
+      scripts inline do `index.html` publicado (`scripts/add-csp.mjs`) e só a Api pode ser chamada
+- [x] Arquivos do .NET (nomes com hash) em cache por 1 ano no navegador
+- [x] Aviso "acordando o servidor" quando a Api está dormindo, e o site já começa a acordá-la ao abrir
+- [x] Monitor externo (UptimeRobot) com página de status pública
 
-**Fica para a v2:** Content-Security-Policy no site, domínio próprio (melhora a entrega de
-e-mails), backup do banco e monitoramento de erros em produção.
+**Fica para depois:** domínio próprio (melhora a entrega de e-mails), backup do banco e
+monitoramento de erros em produção.

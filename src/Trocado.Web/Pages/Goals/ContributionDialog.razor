@@ -4,7 +4,7 @@
 @* Depositar ou retirar. O tipo chega definido pelo botão que abriu o diálogo. *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsDeposit ? "Depositar" : "Retirar")</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsDeposit ? "Depositar" : "Retirar")</MudText>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
             @Goal.Name · saldo de @Money.Format(Goal.CurrentAmount)
         </MudText>

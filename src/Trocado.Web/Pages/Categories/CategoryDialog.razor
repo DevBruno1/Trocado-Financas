@@ -5,7 +5,7 @@
    as mensagens de validação são as mesmas da Api; na edição, ele vira um UpdateCategoryRequest. *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsEdit ? "Editar categoria" : "Nova categoria")</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsEdit ? "Editar categoria" : "Nova categoria")</MudText>
     </TitleContent>
     <DialogContent>
         @if (_error is not null)

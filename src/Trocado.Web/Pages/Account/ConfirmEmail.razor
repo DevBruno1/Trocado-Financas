@@ -21,7 +21,7 @@ else if (_state == State.Confirmed)
 {
     <div class="d-flex flex-column">
         <MudIcon Icon="@Icons.Material.Outlined.MarkEmailRead" Color="Color.Success" Style="font-size: 3rem;" Class="mb-4" />
-        <MudText Typo="Typo.h4" Class="mb-2">Tudo certo</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Tudo certo</MudText>
         <MudText Class="mud-text-secondary mb-8">@_message</MudText>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth Style="height: 48px;"
                    OnClick="@(() => Navigation.NavigateTo("/"))">Começar</MudButton>
@@ -32,7 +32,7 @@ else if (_state == State.TryAgain)
     @* Não é o link que está errado (muitas tentativas, Api fora do ar): o mesmo link ainda serve *@
     <div class="d-flex flex-column">
         <MudIcon Icon="@Icons.Material.Outlined.HourglassTop" Color="Color.Warning" Style="font-size: 3rem;" Class="mb-4" />
-        <MudText Typo="Typo.h4" Class="mb-2">Não deu agora</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Não deu agora</MudText>
         <MudText Class="mud-text-secondary mb-8">@_message Seu link continua valendo.</MudText>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth Style="height: 48px;"
                    OnClick="ConfirmAsync">Tentar de novo</MudButton>
@@ -42,7 +42,7 @@ else
 {
     <div class="d-flex flex-column">
         <MudIcon Icon="@Icons.Material.Outlined.LinkOff" Color="Color.Error" Style="font-size: 3rem;" Class="mb-4" />
-        <MudText Typo="Typo.h4" Class="mb-2">Link inválido</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Link inválido</MudText>
         <MudText Class="mud-text-secondary mb-6">@_message</MudText>
 
         @* Sem saber de quem é o link, pede o e-mail para mandar um novo *@
@@ -50,7 +50,7 @@ else
 
         <MudDivider Class="my-6" />
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Já confirmou antes? <MudLink Href="/login">Entrar</MudLink>
+            Já confirmou antes? <MudLink Href="/login" Underline="Underline.Always">Entrar</MudLink>
         </MudText>
     </div>
 }

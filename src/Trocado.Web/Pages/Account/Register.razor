@@ -11,7 +11,7 @@
     @* Depois do cadastro: não entra direto. Só entra quem confirmar o e-mail. *@
     <div class="d-flex flex-column">
         <MudIcon Icon="@Icons.Material.Outlined.MarkEmailUnread" Color="Color.Primary" Style="font-size: 3rem;" Class="mb-4" />
-        <MudText Typo="Typo.h4" Class="mb-2">Confira seu e-mail</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Confira seu e-mail</MudText>
         <MudText Class="mud-text-secondary mb-2">
             Enviamos um link de confirmação para <b>@_sentTo</b>. Ele vale por 24 horas.
         </MudText>
@@ -21,13 +21,13 @@
 
         <MudDivider Class="my-6" />
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Já confirmou? <MudLink Href="/login">Entrar</MudLink>
+            Já confirmou? <MudLink Href="/login" Underline="Underline.Always">Entrar</MudLink>
         </MudText>
     </div>
 }
 else
 {
-    <MudText Typo="Typo.h4" Class="mb-1">Criar conta</MudText>
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">Criar conta</MudText>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-8">Leva menos de um minuto.</MudText>
 
     @if (_error is not null)
@@ -55,7 +55,7 @@ else
     </EditForm>
 
     <MudText Typo="Typo.body2" Align="Align.Center" Class="mt-6 mud-text-secondary">
-        Já tem conta? <MudLink Href="/login">Entrar</MudLink>
+        Já tem conta? <MudLink Href="/login" Underline="Underline.Always">Entrar</MudLink>
     </MudText>
 }
 

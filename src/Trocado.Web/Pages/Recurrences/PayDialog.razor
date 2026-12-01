@@ -6,7 +6,7 @@
    se for outro mês). A pessoa ajusta se a conta veio diferente e confirma. *@
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(IsIncome ? "Receber" : "Lançar") @Occurrence.Description</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@(IsIncome ? "Receber" : "Lançar") @Occurrence.Description</MudText>
     </TitleContent>
     <DialogContent>
         @if (_error is not null)

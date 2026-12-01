@@ -59,6 +59,11 @@ jobs:
       - name: Publish
         run: dotnet publish src/Trocado.Web --configuration Release --output ./publish-web
 
+      # A CSP precisa do hash dos scripts inline do index.html QUE ACABOU DE SER GERADO
+      # (o importmap muda a cada build). Detalhes em scripts/add-csp.mjs.
+      - name: Content-Security-Policy
+        run: node scripts/add-csp.mjs ./publish-web/wwwroot "${{ vars.API_BASE_URL }}"
+
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
