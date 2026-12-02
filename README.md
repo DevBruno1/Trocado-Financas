@@ -15,6 +15,7 @@
 - **Lançamentos** de receitas e despesas, por mês e por categoria
 - **Contas do mês**: aluguel, internet, assinaturas e salário cadastrados uma vez viram um checklist mensal com vencimento e aviso de atraso; "Lançar" cria o lançamento com o valor real do mês
 - **Previsão do fim do mês**: "nesse ritmo, você termina o mês com R$ X", somando as contas que faltam pagar, as receitas a receber e a média de gastos do dia a dia dos últimos meses
+- **Perfil dos últimos 3 meses**: No vermelho, No limite, Equilibrado ou Poupador, pela parte da renda que sobrou, sempre com um próximo passo (e sem rótulo errado para quem ainda não lançou receitas)
 - **Orçamento por categoria**: um limite mensal para cada despesa, com barra que muda de cor perto do limite
 - **Painel do mês**: receitas, despesas, saldo, quanto resta de cada orçamento e de onde veio o dinheiro, com gráfico de rosca dos gastos por categoria e de barras com receitas e despesas dos últimos 6 meses
 - **Metas** (uma viagem, uma reserva de emergência) com depósitos, retiradas e progresso
@@ -100,7 +101,7 @@ Os e-mails (confirmação e nova senha) não saem da sua máquina: aparecem em *
 dotnet test
 ```
 
-São **549 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
+São **571 testes**. Os de banco sobem um PostgreSQL 17 de verdade com Testcontainers, então o Docker precisa estar rodando. Eles cobrem as regras de negócio, os endpoints da Api (status, envelope de resposta, isolamento entre usuários) e partes do Blazor, como a leitura do token e o tratamento de erros da Api.
 
 ## Deploy
 

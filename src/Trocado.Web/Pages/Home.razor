@@ -52,7 +52,7 @@ else if (_summary.Categories.Count == 0)
 else
 {
     @* Os três números do mês *@
-    <MudGrid Spacing="4" Class="@(_bills.All.Count > 0 || _forecast is not null ? "mb-4" : "mb-10")">
+    <MudGrid Spacing="4" Class="@(HasInsightCards ? "mb-4" : "mb-10")">
         <MudItem xs="12" sm="4">
             <MudPaper Outlined Class="pa-6">
                 <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Receitas</MudText>
@@ -73,11 +73,15 @@ else
         </MudItem>
     </MudGrid>
 
+    @* Os cartões do mês (previsão, perfil e contas), um embaixo do outro com o mesmo espaço *@
+    @if (HasInsightCards)
+    {
+    <div class="d-flex flex-column gap-4 mb-10">
     @* Previsão do fim do mês: só no mês atual (dos meses passados, o saldo real já está acima) *@
     @if (_forecast is { } forecast)
     {
         var negative = forecast.ProjectedBalance < 0;
-        <MudPaper Outlined Class="@($"pa-5 forecast-card {(_bills.All.Count > 0 ? "mb-4" : "mb-10")}")">
+        <MudPaper Outlined Class="pa-5 forecast-card">
             <div class="d-flex flex-wrap align-center justify-space-between gap-4">
                 <div class="d-flex align-center gap-4">
                     <MudIcon Icon="@Icons.Material.Outlined.Insights" Color="@(negative ? Color.Error : Color.Primary)" />
@@ -120,10 +124,51 @@ else
         </MudPaper>
     }
 
+    @* Perfil dos últimos meses: descreve o MÊS, e não a pessoa, e sempre aponta um próximo passo *@
+    @if (_profile is { } profile)
+    {
+        var tip = ProfileTip(profile.Level);
+        <MudPaper Outlined Class="pa-5 d-flex flex-wrap align-center justify-space-between gap-4">
+            <div class="d-flex align-center gap-4">
+                <MudIcon Icon="@ProfileIcon(profile.Level)" Color="@ProfileColor(profile.Level)" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Seu perfil @(profile.Months == 1 ? "no último mês" : $"nos últimos {profile.Months} meses")
+                    </MudText>
+                    <MudText Style="font-weight: 600;">
+                        @SpendingProfile.NameOf(profile.Level) · @RateText(profile)
+                    </MudText>
+                    @if (profile.PreviousLevel is { } previous)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Um mês atrás: @SpendingProfile.NameOf(previous)</MudText>
+                    }
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-center gap-2 profile-tip">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@tip.Text</MudText>
+                <MudButton Href="@tip.Href" Variant="Variant.Text" Color="Color.Primary"
+                           EndIcon="@Icons.Material.Outlined.ChevronRight">@tip.Action</MudButton>
+            </div>
+        </MudPaper>
+    }
+    else if (_showProfileHint)
+    {
+        @* Sem mês fechado com receita: em vez de um perfil errado, explica quando ele aparece *@
+        <MudPaper Outlined Class="pa-5 d-flex align-center gap-4">
+            <MudIcon Icon="@Icons.Material.Outlined.HourglassEmpty" Color="Color.Default" />
+            <div>
+                <MudText Style="font-weight: 600;">Ainda conhecendo você</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Seu perfil aparece depois do primeiro mês completo com receitas lançadas.
+                </MudText>
+            </div>
+        </MudPaper>
+    }
+
     @* Contas recorrentes do mês: só aparece para quem cadastrou alguma *@
     @if (_bills.All.Count > 0)
     {
-        <MudPaper Outlined Class="pa-5 mb-10 d-flex flex-wrap align-center justify-space-between gap-4">
+        <MudPaper Outlined Class="pa-5 d-flex flex-wrap align-center justify-space-between gap-4">
             <div class="d-flex align-center gap-4">
                 <MudIcon Icon="@Icons.Material.Outlined.EventRepeat" Color="@(_bills.OverdueCount > 0 ? Color.Error : Color.Primary)" />
                 <div>
@@ -148,6 +193,8 @@ else
             <MudButton Href="@($"/recorrentes?mes={_month.QueryValue}")" Variant="Variant.Text" Color="Color.Primary"
                        EndIcon="@Icons.Material.Outlined.ChevronRight">Ver contas</MudButton>
         </MudPaper>
+    }
+    </div>
     }
 
     @* Gráficos: para onde foi o dinheiro no mês e como os últimos 6 meses se comparam *@
@@ -322,6 +369,8 @@ else
         _history = history.IsSuccess ? history.Data : null;
         _bills = new MonthBills(bills.Data ?? [], Today);
         _forecast = _summary is null ? null : MonthForecast.Build(_summary, _bills, _history, Today);
+        _profile = SpendingProfile.Build(_history, _month.Year, _month.Month, Today);
+        _showProfileHint = _profile is null && _history is not null && _month.Year == Today.Year && _month.Month == Today.Month;
         BuildCharts();
         _loading = false;
     }
@@ -336,6 +385,47 @@ else
         => _bills.All.FirstOrDefault(x => !x.IsPaid && x.Type == ETransactionType.Expense) is { } next
             ? $"Próxima: {next.Description}, dia {next.DueDate.Day}"
             : string.Empty;
+
+    private bool HasInsightCards => _forecast is not null || _profile is not null || _showProfileHint || _bills.All.Count > 0;
+
+    // ---------- Perfil dos últimos meses ----------
+
+    private SpendingProfile? _profile;
+    private bool _showProfileHint;
+
+    // "sobraram 15% da renda" / "gastou 10% a mais do que ganhou", sem casas decimais
+    private static string RateText(SpendingProfile profile)
+    {
+        var percent = Math.Round(Math.Abs(profile.SavingsRate) * 100, MidpointRounding.AwayFromZero);
+        return profile.SavingsRate < 0
+            ? $"gastou {percent}% a mais do que ganhou"
+            : $"sobraram {percent}% da renda";
+    }
+
+    private static string ProfileIcon(SpendingLevel level) => level switch
+    {
+        SpendingLevel.InTheRed => Icons.Material.Outlined.TrendingDown,
+        SpendingLevel.Tight => Icons.Material.Outlined.Balance,
+        SpendingLevel.Balanced => Icons.Material.Outlined.TrendingFlat,
+        _ => Icons.Material.Outlined.Savings,
+    };
+
+    // A cor só reforça: o nome do perfil já está escrito (quem não distingue cores entende igual)
+    private static Color ProfileColor(SpendingLevel level) => level switch
+    {
+        SpendingLevel.InTheRed => Color.Error,
+        SpendingLevel.Tight => Color.Warning,
+        _ => Color.Success,
+    };
+
+    // Todo perfil aponta uma ação que o próprio Trocado oferece
+    private static (string Text, string Action, string Href) ProfileTip(SpendingLevel level) => level switch
+    {
+        SpendingLevel.InTheRed => ("Um limite nas categorias que mais pesam ajuda a fechar a conta.", "Definir orçamentos", "/categorias"),
+        SpendingLevel.Tight => ("Um orçamento nas categorias maiores ajuda a abrir espaço.", "Definir orçamentos", "/categorias"),
+        SpendingLevel.Balanced => ("Que tal guardar uma parte do que sobra numa meta?", "Criar uma meta", "/metas"),
+        _ => ("Você está acima dos 20% da regra 50/30/20. Dê um destino para o que sobra.", "Ver metas", "/metas"),
+    };
 
     // ---------- Previsão do fim do mês ----------
 

@@ -405,3 +405,8 @@ html[data-theme="dark"] body {
     margin-bottom: 0.5rem;
     line-height: 1.6;
 }
+
+/* Perfil no painel: a dica e o botão ficam juntos e quebram linha no celular */
+.profile-tip {
+    max-width: 520px;
+}
