@@ -55,9 +55,18 @@
     private bool _drawerOpen = true;
     private readonly CurrentUser _currentUser = new();
 
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
+
     protected override async Task OnInitializedAsync()
     {
         _currentUser.Changed += StateHasChanged;
+
+        // O MainLayout também aparece no "carregando" do AuthorizeRouteView, ANTES de saber se há
+        // alguém logado (inclusive para quem só abriu o cadastro). Sem esta espera, quem não está
+        // logado fazia um GET /me inútil a cada visita, e o console mostrava um 401.
+        var state = await AuthenticationState;
+        if (state.User.Identity?.IsAuthenticated != true)
+            return;
 
         // Se falhar (Api acordando), a barra fica com o e-mail do token: o nome chega na próxima vez
         var result = await AccountHandler.GetProfileAsync(new GetProfileRequest());
