@@ -410,3 +410,15 @@ html[data-theme="dark"] body {
 .profile-tip {
     max-width: 520px;
 }
+
+/* Barra do topo: nome/e-mail + avatar viram um link só para "Minha conta" */
+.account-link {
+    color: inherit;
+    text-decoration: none;
+    border-radius: 999px;
+}
+
+.account-link:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}

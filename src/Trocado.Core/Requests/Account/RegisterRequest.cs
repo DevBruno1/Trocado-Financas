@@ -20,6 +20,10 @@ public class RegisterRequest
     [Compare(nameof(Password), ErrorMessage = "As senhas não conferem.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
+    // Opcional: só para a saudação. Dá para preencher ou mudar depois, em "Minha conta".
+    [MaxLength(Configuration.FirstNameMaxLength, ErrorMessage = "O nome pode ter no máximo {1} caracteres.")]
+    public string? FirstName { get; set; }
+
     // Sem ToString com a senha: classe (e não record) de propósito. Um record imprimiria
     // Password no log em qualquer "logger.LogInformation("{Request}", request)".
 }

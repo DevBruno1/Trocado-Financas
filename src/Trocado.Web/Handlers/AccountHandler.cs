@@ -35,4 +35,10 @@ public class AccountHandler(ApiClient api) : IAccountHandler
 
     public Task<Response<object?>> DeleteAsync(DeleteAccountRequest request)
         => api.PostAsync<object?>("v1/account/delete", request);
+
+    public Task<Response<ProfileResponse?>> GetProfileAsync(GetProfileRequest request)
+        => api.GetAsync<ProfileResponse?>("v1/account/me");
+
+    public Task<Response<ProfileResponse?>> UpdateProfileAsync(UpdateProfileRequest request)
+        => api.PutAsync<ProfileResponse?>("v1/account/me", request);
 }

@@ -14,7 +14,21 @@
 
 <MudPaper Outlined Class="pa-6 mb-6">
     <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">Seus dados</MudText>
-    <MudText Class="mud-text-secondary">Você entra com <strong>@_email</strong>.</MudText>
+    <MudText Class="mud-text-secondary mb-5">Você entra com <strong>@_email</strong>.</MudText>
+
+    @* Só o primeiro nome, para a saudação do painel e a letra do avatar *@
+    <EditForm Model="_profile" OnValidSubmit="SaveNameAsync" class="d-flex flex-wrap align-start gap-3 mb-4">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="_profile.FirstName" For="@(() => _profile.FirstName)" Label="Como podemos te chamar?"
+                      HelperText="Opcional. Aparece na saudação do painel." Variant="Variant.Outlined"
+                      MaxLength="Trocado.Core.Configuration.FirstNameMaxLength" autocomplete="given-name"
+                      Style="max-width: 320px;" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary"
+                   Disabled="_savingName" Class="mt-2">
+            @(_savingName ? "Salvando..." : "Salvar")
+        </MudButton>
+    </EditForm>
+
     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
         Veja o que fica guardado e onde na página de
         <MudLink Href="/privacidade" Typo="Typo.body2" Underline="Underline.Always">privacidade</MudLink>.
@@ -54,13 +68,41 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
+    // Do MainLayout: salvar o nome aqui atualiza o avatar e a saudação sem recarregar
+    [CascadingParameter] private CurrentUser? CurrentUser { get; set; }
+
     private readonly DeleteAccountRequest _model = new();
+    private readonly UpdateProfileRequest _profile = new();
     private string? _email;
     private string? _error;
     private bool _busy;
+    private bool _savingName;
 
     protected override async Task OnInitializedAsync()
-        => _email = (await AuthenticationState).User.Identity?.Name;
+    {
+        _email = (await AuthenticationState).User.Identity?.Name;
+
+        var profile = await AccountHandler.GetProfileAsync(new GetProfileRequest());
+        if (profile.IsSuccess)
+            _profile.FirstName = profile.Data?.FirstName;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        _savingName = true;
+        var result = await AccountHandler.UpdateProfileAsync(_profile);
+        _savingName = false;
+
+        if (!result.IsSuccess)
+        {
+            Snackbar.Add(result.Message ?? "Não foi possível salvar o nome.", Severity.Error);
+            return;
+        }
+
+        _profile.FirstName = result.Data?.FirstName; // como a Api guardou (sem espaços nas pontas)
+        CurrentUser?.Set(result.Data);
+        Snackbar.Add(result.Message ?? "Nome salvo.", Severity.Success);
+    }
 
     private async Task DeleteAsync()
     {

@@ -30,4 +30,7 @@ public static class Configuration
     public const int FeedbackMessageMinLength = 5;
     public const int FeedbackMessageMaxLength = 2000;
     public const int FeedbackPageMaxLength = 200;
+
+    // Só o primeiro nome, para a saudação ("Boa noite, Bruno"): opcional
+    public const int FirstNameMaxLength = 40;
 }

@@ -46,6 +46,9 @@ else
     <EditForm Model="_model" OnValidSubmit="SubmitAsync">
         <DataAnnotationsValidator />
 
+        <MudTextField @bind-Value="_model.FirstName" For="@(() => _model.FirstName)" Label="Como podemos te chamar? (opcional)"
+                      Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="given-name"
+                      MaxLength="Trocado.Core.Configuration.FirstNameMaxLength" />
         <MudTextField @bind-Value="_model.Email" For="@(() => _model.Email)" Label="E-mail"
                       InputType="InputType.Email" Variant="Variant.Outlined" Immediate="true" Class="mb-4" autocomplete="email" />
         <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Senha"

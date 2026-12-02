@@ -74,6 +74,21 @@ public class WebAccountHandlerTests
         Assert.Contains("minha-senha-1", api.Body!);
         Assert.DoesNotContain("userId", api.Body!, StringComparison.OrdinalIgnoreCase); // o dono vem do token
     }
+
+    [Fact]
+    public async Task UpdateProfile_PutsOnMe_NeverTheUserId()
+    {
+        var api = new RecordingApi();
+
+        await new AccountHandler(api.Client()).UpdateProfileAsync(new Trocado.Core.Requests.Account.UpdateProfileRequest
+        {
+            FirstName = "Bruno", UserId = Guid.NewGuid(),
+        });
+
+        Assert.Equal(HttpMethod.Put, api.Request!.Method);
+        Assert.Equal("/v1/account/me", api.Request.RequestUri!.AbsolutePath);
+        Assert.DoesNotContain("userId", api.Body!, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 public class WebTransactionHandlerTests

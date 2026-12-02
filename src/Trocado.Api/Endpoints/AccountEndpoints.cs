@@ -108,6 +108,32 @@ public static class AccountEndpoints
             .Produces<Response<object?>>(StatusCodes.Status400BadRequest)
             .Produces<Response<object?>>(StatusCodes.Status404NotFound)
             .Produces<Response<object>>(StatusCodes.Status429TooManyRequests);
+
+        authenticated.MapGet("/me", GetProfileAsync)
+            .WithName("Account: GetProfile")
+            .WithSummary("Retorna o e-mail e o nome da própria conta.")
+            .Produces<Response<ProfileResponse?>>(StatusCodes.Status200OK)
+            .Produces<Response<ProfileResponse?>>(StatusCodes.Status404NotFound);
+
+        authenticated.MapPut("/me", UpdateProfileAsync)
+            .WithName("Account: UpdateProfile")
+            .WithSummary("Troca o nome usado na saudação (vazio = sem nome).")
+            .Produces<Response<ProfileResponse?>>(StatusCodes.Status200OK)
+            .Produces<Response<ProfileResponse?>>(StatusCodes.Status400BadRequest)
+            .Produces<Response<ProfileResponse?>>(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<IResult> GetProfileAsync(IAccountHandler handler, ClaimsPrincipal user)
+    {
+        var result = await handler.GetProfileAsync(new GetProfileRequest { UserId = user.GetUserId() });
+        return TypedResults.Json(result, statusCode: result.StatusCode);
+    }
+
+    private static async Task<IResult> UpdateProfileAsync(IAccountHandler handler, ClaimsPrincipal user, UpdateProfileRequest request)
+    {
+        request.UserId = user.GetUserId(); // de quem é a conta vem do token, nunca do corpo
+        var result = await handler.UpdateProfileAsync(request);
+        return TypedResults.Json(result, statusCode: result.StatusCode);
     }
 
     private static async Task<IResult> DeleteAsync(IAccountHandler handler, ClaimsPrincipal user, DeleteAccountRequest request)

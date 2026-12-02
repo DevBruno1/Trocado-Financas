@@ -43,7 +43,7 @@ public class AccountHandler(
         if (await userManager.FindByEmailAsync(email) is not null)
             return new Response<TokenResponse?>(null, StatusCodes.Status409Conflict, "Este e-mail já está cadastrado.");
 
-        var user = new User { UserName = email, Email = email };
+        var user = new User { UserName = email, Email = email, FirstName = CleanName(request.FirstName) };
 
         // Aqui o Identity faz o hash da senha e aplica as regras de senha do AuthSetup
         var result = await userManager.CreateAsync(user, request.Password);
@@ -274,6 +274,39 @@ public class AccountHandler(
         logger.LogInformation("Conta {UserId} excluída a pedido do usuário", user.Id);
         return new Response<object?>(null, StatusCodes.Status200OK, "Sua conta e todos os seus dados foram excluídos.");
     }
+
+    public async Task<Response<ProfileResponse?>> GetProfileAsync(GetProfileRequest request)
+    {
+        var user = await userManager.FindByIdAsync(request.UserId.ToString());
+        return user is null
+            ? new Response<ProfileResponse?>(null, StatusCodes.Status404NotFound, "Conta não encontrada.")
+            : new Response<ProfileResponse?>(ToProfile(user), StatusCodes.Status200OK);
+    }
+
+    public async Task<Response<ProfileResponse?>> UpdateProfileAsync(UpdateProfileRequest request)
+    {
+        var user = await userManager.FindByIdAsync(request.UserId.ToString());
+        if (user is null)
+            return new Response<ProfileResponse?>(null, StatusCodes.Status404NotFound, "Conta não encontrada.");
+
+        user.FirstName = CleanName(request.FirstName);
+
+        // UpdateAsync (e não SaveChanges direto): o Identity confere a ConcurrencyStamp,
+        // então duas abas salvando juntas não se atropelam em silêncio
+        var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(
+                $"Falha ao salvar o nome do usuário {user.Id}: {string.Join(" ", result.Errors.Select(e => e.Code))}");
+
+        return new Response<ProfileResponse?>(ToProfile(user), StatusCodes.Status200OK, "Pronto, nome salvo.");
+    }
+
+    private static ProfileResponse ToProfile(User user)
+        => new() { Email = user.Email!, FirstName = user.FirstName };
+
+    // "  bruno  " → "bruno" ; "" ou só espaços → sem nome (null), e não um nome em branco
+    private static string? CleanName(string? name)
+        => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
     // Login novo = sessão nova: o access token (15 min) + um refresh token de uma família nova
     private async Task<TokenResponse> CreateSessionAsync(User user)

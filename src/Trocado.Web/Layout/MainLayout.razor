@@ -1,5 +1,8 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@using Trocado.Core.Requests.Account
 @inject JwtAuthenticationStateProvider AuthState
+@inject IAccountHandler AccountHandler
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 
@@ -13,7 +16,15 @@
         </a>
         <MudSpacer />
         <AuthorizeView>
-            <MudText Typo="Typo.body2" Class="mr-3 d-none d-sm-flex mud-text-secondary">@context.User.Identity?.Name</MudText>
+            @{
+                // Até o perfil chegar da Api, o e-mail do token já dá a inicial e o texto
+                var email = _currentUser.Profile?.Email ?? context.User.Identity?.Name;
+                var firstName = _currentUser.Profile?.FirstName;
+            }
+            <a href="/conta" class="d-flex align-center gap-2 mr-2 account-link" aria-label="Minha conta">
+                <MudText Typo="Typo.body2" Class="d-none d-sm-flex mud-text-secondary">@(firstName ?? email)</MudText>
+                <MudAvatar Size="Size.Small" Color="Color.Primary">@Greeting.Initial(firstName, email)</MudAvatar>
+            </a>
         </AuthorizeView>
         <MudTooltip Text="Enviar feedback">
             <MudIconButton Icon="@Icons.Material.Outlined.RateReview" Color="Color.Inherit"
@@ -32,13 +43,29 @@
 
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.Large" Class="px-6 py-10">
-            <main>@Body</main>
+            @* IsFixed: o objeto é sempre o mesmo; quem precisa saber de mudança escuta o Changed *@
+            <CascadingValue Value="_currentUser" IsFixed="true">
+                <main>@Body</main>
+            </CascadingValue>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
 
 @code {
     private bool _drawerOpen = true;
+    private readonly CurrentUser _currentUser = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currentUser.Changed += StateHasChanged;
+
+        // Se falhar (Api acordando), a barra fica com o e-mail do token: o nome chega na próxima vez
+        var result = await AccountHandler.GetProfileAsync(new GetProfileRequest());
+        if (result.IsSuccess)
+            _currentUser.Set(result.Data);
+    }
+
+    public void Dispose() => _currentUser.Changed -= StateHasChanged;
 
     // Sair = apagar o token. O AuthorizeRouteView percebe e manda para o login sozinho.
     private Task LogoutAsync() => AuthState.LogoutAsync();

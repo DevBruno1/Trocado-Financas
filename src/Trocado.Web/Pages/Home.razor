@@ -7,12 +7,14 @@
 @inject ReportClient ReportClient
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <PageTitle>Início · Trocado</PageTitle>
 
 <div class="d-flex flex-wrap align-end justify-space-between gap-4 mb-10">
     <div>
-        <MudText Class="eyebrow mb-2">Visão geral</MudText>
+        @* A saudação no lugar do "Visão geral": pela hora do navegador, com o nome se a pessoa informou *@
+        <MudText Typo="Typo.body1" Class="mud-text-secondary mb-1">@Greeting.For(TimeOnly.FromDateTime(DateTime.Now), CurrentUser?.Profile?.FirstName)</MudText>
         <MudText Typo="Typo.h2" HtmlTag="h1">Seu mês</MudText>
     </div>
     <div class="d-flex flex-wrap align-center gap-2">
@@ -318,6 +320,23 @@ else
 
 @code {
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
+    // Do MainLayout: o nome chega depois da primeira renderização, e a saudação se atualiza
+    [CascadingParameter] private CurrentUser? CurrentUser { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (CurrentUser is not null)
+            CurrentUser.Changed += OnCurrentUserChanged;
+    }
+
+    private void OnCurrentUserChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (CurrentUser is not null)
+            CurrentUser.Changed -= OnCurrentUserChanged;
+    }
 
     private MonthPeriod _month;
     private MonthlySummary? _summary;

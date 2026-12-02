@@ -33,4 +33,8 @@ public interface IAccountHandler
     // Apaga a conta e TODOS os dados dela (lançamentos, contas do mês, metas, categorias, sessões).
     // Pede a senha de novo. Senha errada = 400 (e não 401: 401 faria o Blazor achar que a sessão caiu).
     Task<Response<object?>> DeleteAsync(DeleteAccountRequest request);
+
+    // Os dados da própria conta (e-mail e nome) e a troca do nome
+    Task<Response<ProfileResponse?>> GetProfileAsync(GetProfileRequest request);
+    Task<Response<ProfileResponse?>> UpdateProfileAsync(UpdateProfileRequest request);
 }
