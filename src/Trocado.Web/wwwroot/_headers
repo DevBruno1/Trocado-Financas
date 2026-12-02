@@ -10,11 +10,13 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-# Os arquivos do .NET têm o hash do conteúdo no nome (dotnet.s77fqrpxyt.wasm): se mudam, o nome
-# muda. Então podem ficar 1 ano no cache do navegador, e a 2ª visita não baixa nada de novo.
-# O index.html fica de fora (sem cache longo): é ele que aponta para os nomes novos.
+# Os arquivos do .NET: o navegador guarda, mas CONFERE a cada visita (ETag → 304, sem baixar de novo).
+# NÃO dá para usar "immutable" de 1 ano aqui, mesmo com o hash no nome: um arquivo que não existe
+# (index.html de um build antigo durante o deploy) cai no fallback de SPA e volta o index.html
+# com 200. Com "immutable", esse HTML ficaria 1 ano no cache no lugar do JavaScript, e o site
+# não abriria mais para aquela pessoa. Aconteceu no teste depois do deploy de 01/12/2026.
 /_framework/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 
 # O arquivo de idiomas (1,5 MB) vinha SEM compressão: o Cloudflare não comprime
 # application/octet-stream. O Blazor lê o arquivo como bytes, então o tipo não muda nada

@@ -226,7 +226,7 @@ Para voltar a deixar a Api dormir (por exemplo, para economizar horas do Render)
 - [x] Cabeçalhos de segurança no site; F5 em qualquer rota funciona
 - [x] **Content-Security-Policy** sem `'unsafe-inline'` em script: o deploy calcula o hash dos
       scripts inline do `index.html` publicado (`scripts/add-csp.mjs`) e só a Api pode ser chamada
-- [x] Arquivos do .NET (nomes com hash) em cache por 1 ano no navegador
+- [x] Arquivos do .NET em cache com revalidação (ETag → 304). Sem "immutable": o fallback de SPA devolveria HTML no lugar de um arquivo que sumiu, e ele ficaria 1 ano no cache
 - [x] Aviso "acordando o servidor" quando a Api está dormindo, e o site já começa a acordá-la ao abrir
 - [x] Monitor externo (UptimeRobot) com página de status pública
 
