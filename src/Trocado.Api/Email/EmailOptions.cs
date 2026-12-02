@@ -17,6 +17,10 @@ public class EmailOptions
     [Required, Url]
     public string FrontendBaseUrl { get; set; } = string.Empty;
 
+    // Quem recebe os feedbacks. Opcional: sem ele, o feedback só fica no banco.
+    [EmailAddress]
+    public string? FeedbackTo { get; set; }
+
     [Required]
     public SmtpOptions Smtp { get; set; } = new();
 }

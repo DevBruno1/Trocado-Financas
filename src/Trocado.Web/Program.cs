@@ -54,6 +54,7 @@ builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
 builder.Services.AddScoped<IRecurrenceHandler, RecurrenceHandler>();
 builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
+builder.Services.AddScoped<IFeedbackHandler, FeedbackHandler>();
 builder.Services.AddScoped<ReportClient>();
 
 await builder.Build().RunAsync();

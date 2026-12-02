@@ -32,6 +32,7 @@ builder.Services.AddScoped<ITransactionHandler, TransactionHandler>();
 builder.Services.AddScoped<IGoalHandler, GoalHandler>();
 builder.Services.AddScoped<IRecurrenceHandler, RecurrenceHandler>();
 builder.Services.AddScoped<ISummaryHandler, SummaryHandler>();
+builder.Services.AddScoped<IFeedbackHandler, FeedbackHandler>();
 builder.Services.AddScoped<MonthlyReportBuilder>();
 
 // QuestPDF: licença Community (gratuita para pessoas e empresas pequenas; confira as regras atuais)
@@ -74,6 +75,7 @@ app.MapGoalEndpoints();
 app.MapRecurrenceEndpoints();
 app.MapSummaryEndpoints();
 app.MapReportEndpoints();
+app.MapFeedbackEndpoints();
 app.MapTrocadoHealth();         // /health, sem token: usado pelo Render e pela tarefa agendada
 
 app.Run();

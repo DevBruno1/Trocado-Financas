@@ -26,4 +26,8 @@ public static class Configuration
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 128;
     public const int EmailMaxLength = 256; // tamanho da coluna de e-mail do Identity
+
+    public const int FeedbackMessageMinLength = 5;
+    public const int FeedbackMessageMaxLength = 2000;
+    public const int FeedbackPageMaxLength = 200;
 }

@@ -260,6 +260,7 @@ public class AccountHandler(
         await db.Recurrences.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();    // apontam para categoria
         await db.Goals.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();          // os aportes vão junto (cascade)
         await db.Categories.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
+        await db.Feedbacks.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
 
         // Por último o usuário: as sessões (refresh tokens) vão junto (cascade). O UserManager
         // usa o MESMO DbContext, então este passo também está dentro da transação.

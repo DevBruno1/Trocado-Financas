@@ -1,0 +1,82 @@
+@using Trocado.Core.Requests.Feedbacks
+@inject IFeedbackHandler FeedbackHandler
+@inject ISnackbar Snackbar
+
+@* Ideia, problema ou elogio, com o CreateFeedbackRequest do Core (as mesmas regras da Api) *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5" HtmlTag="h2">Enviar feedback</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-5">
+            Achou um problema, teve uma ideia ou quer só dizer o que achou? Eu leio tudo e respondo no seu e-mail.
+        </MudText>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense Class="mb-4">@_error</MudAlert>
+        }
+
+        <EditForm id="feedback-form" Model="_model" OnValidSubmit="SendAsync">
+            <DataAnnotationsValidator />
+
+            <MudChipSet T="EFeedbackType" @bind-SelectedValue="_model.Type" SelectionMode="SelectionMode.SingleSelection"
+                        CheckMark Variant="Variant.Outlined" Color="Color.Primary" Class="mb-4" aria-label="Tipo de feedback">
+                <MudChip Value="EFeedbackType.Idea" Text="Ideia" Icon="@Icons.Material.Outlined.Lightbulb" />
+                <MudChip Value="EFeedbackType.Problem" Text="Problema" Icon="@Icons.Material.Outlined.BugReport" />
+                <MudChip Value="EFeedbackType.Praise" Text="Elogio" Icon="@Icons.Material.Outlined.FavoriteBorder" />
+            </MudChipSet>
+
+            <MudTextField @bind-Value="_model.Message" For="@(() => _model.Message)" Label="@MessageLabel"
+                          Lines="5" Sizing="InputSizing.Auto" MaxLines="12" Variant="Variant.Outlined" Immediate="true"
+                          Counter="Trocado.Core.Configuration.FeedbackMessageMaxLength"
+                          MaxLength="Trocado.Core.Configuration.FeedbackMessageMaxLength" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Class="mr-1">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="feedback-form" Variant="Variant.Filled"
+                   Color="Color.Primary" Disabled="_busy">
+            @(_busy ? "Enviando..." : "Enviar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    // A tela onde a pessoa estava: "o botão não funciona" sem saber qual tela não ajuda
+    [Parameter] public string? Page { get; set; }
+
+    private readonly CreateFeedbackRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private string MessageLabel => _model.Type switch
+    {
+        EFeedbackType.Problem => "O que aconteceu? E o que você esperava que acontecesse?",
+        EFeedbackType.Praise => "O que você gostou?",
+        _ => "Qual é a sua ideia?",
+    };
+
+    private async Task SendAsync()
+    {
+        _busy = true;
+        _error = null;
+        _model.Page = Page;
+
+        var result = await FeedbackHandler.CreateAsync(_model);
+
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(result.Message ?? "Obrigado! Sua mensagem foi enviada.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+            return;
+        }
+
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

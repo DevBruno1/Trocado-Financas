@@ -17,6 +17,8 @@ public class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
         var mime = new MimeMessage();
         mime.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         mime.To.Add(MailboxAddress.Parse(message.To));
+        if (message.ReplyTo is not null)
+            mime.ReplyTo.Add(MailboxAddress.Parse(message.ReplyTo));
         mime.Subject = message.Subject;
 
         // HTML + texto puro: o leitor de e-mail escolhe; filtros de spam também gostam das duas versões

@@ -8,4 +8,5 @@ public interface IEmailSender
     Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default);
 }
 
-public record EmailMessage(string To, string Subject, string HtmlBody, string TextBody);
+// ReplyTo: para onde vai o "Responder" do leitor de e-mail (no feedback, o e-mail de quem escreveu)
+public record EmailMessage(string To, string Subject, string HtmlBody, string TextBody, string? ReplyTo = null);

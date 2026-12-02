@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
 @inject JwtAuthenticationStateProvider AuthState
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
 
 <MudLayout>
     <MudAppBar Elevation="0" Dense="false">
@@ -13,6 +15,10 @@
         <AuthorizeView>
             <MudText Typo="Typo.body2" Class="mr-3 d-none d-sm-flex mud-text-secondary">@context.User.Identity?.Name</MudText>
         </AuthorizeView>
+        <MudTooltip Text="Enviar feedback">
+            <MudIconButton Icon="@Icons.Material.Outlined.RateReview" Color="Color.Inherit"
+                           OnClick="OpenFeedbackAsync" aria-label="Enviar feedback" />
+        </MudTooltip>
         <ThemeToggle />
         <MudTooltip Text="Sair">
             <MudIconButton Icon="@Icons.Material.Outlined.Logout" Color="Color.Inherit"
@@ -36,4 +42,13 @@
 
     // Sair = apagar o token. O AuthorizeRouteView percebe e manda para o login sozinho.
     private Task LogoutAsync() => AuthState.LogoutAsync();
+
+    // Vai junto o caminho da tela atual (sem domínio e sem ?query, que pode ter dados)
+    private Task OpenFeedbackAsync()
+    {
+        var page = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        return DialogService.ShowAsync<FeedbackDialog>("Enviar feedback",
+            new DialogParameters<FeedbackDialog> { { x => x.Page, page } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+    }
 }

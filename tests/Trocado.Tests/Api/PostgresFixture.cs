@@ -72,6 +72,7 @@ public class ApiFactory(string connectionString) : WebApplicationFactory<Program
         builder.UseSetting("Email:FromAddress", "nao-responda@trocado.test");
         builder.UseSetting("Email:FrontendBaseUrl", "http://localhost:5116");
         builder.UseSetting("Email:Smtp:Host", "smtp.invalido.test");
+        builder.UseSetting("Email:FeedbackTo", "dono@trocado.test");
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender, FakeEmailSender>());
     }
 }
